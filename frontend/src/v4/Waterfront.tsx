@@ -6,6 +6,8 @@ import { City } from "./City";
 
 type Props = {
   reset: number;
+  night: number;
+  track: number;
   run: Run;
   t: number;
   angle: number;
@@ -36,7 +38,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
   );
   host.appendChild(canvas);
   const camera = new T.OrthographicCamera(-7, 7, 5, -5, 0.1, 70);
-  build(scene);
+  const district = build(scene);
   // Vertex alpha interpolates local flood intensity continuously between gauges.
   const surface = new T.PlaneGeometry(1, 1, 11, 7);
   const vertices = surface.getAttribute("position");
@@ -73,16 +75,21 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     scene.add(mesh);
     return mesh;
   }
-  const walkers = pool(sphere, 1900),
+  const walkers = pool(cube, 1900),
+    limbs = pool(cube, 7600),
+    drops = pool(cube, 1800, 0.44),
+    spray = pool(sphere, 180, 0.87),
+    rubble = pool(cube, 2000),
     heads = pool(sphere, 1900),
     stripe = pool(cube, 1200),
-    cars = pool(cube, 120),
+    cars = pool(cube, 540),
     water = pool(cube, 500, 0.56),
     fire = pool(flame, 500),
     smoke = pool(sphere, 600, 0.32);
   const mat = new T.Matrix4(),
     col = new T.Color(),
     size = new T.Vector3();
+  const turn = new T.Matrix4();
   function put(
     m: T.InstancedMesh,
     x: number,
@@ -93,8 +100,10 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     d: number,
     color: string,
     angle = 0,
+    swing = 0,
   ) {
     mat.makeRotationY(angle);
+    if (swing) mat.multiply(turn.makeRotationZ(swing));
     mat.scale(size.set(w, h, d));
     mat.setPosition(x, y, z);
     m.setMatrixAt(m.count, mat);
@@ -129,7 +138,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
   const pan = new T.Vector3(),
     dir = new T.Vector3(),
     target = origin.clone();
-  function cameraUpdate() {
+  function cameraUpdate(u = 0) {
     width = host.clientWidth || 800;
     height = host.clientHeight || 500;
     if (
@@ -154,6 +163,16 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       ) / latest.zoom;
     radius = span / width;
     target.copy(origin).add(pan);
+    const unit = latest.run.frames[latest.t].responders[latest.track];
+    if (unit) {
+      target
+        .set(
+          T.MathUtils.lerp(xOf(unit.node), xOf(unit.to), u),
+          0.12,
+          T.MathUtils.lerp(zOf(unit.node), zOf(unit.to), u),
+        )
+        .add(pan);
+    }
     camera.position.copy(target).addScaledVector(dir, 22);
     camera.lookAt(target);
     Object.assign(camera, {
@@ -169,13 +188,42 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
         p = new T.Vector3(xOf(n), 0.18, zOf(n)).project(camera);
       tag.style.left = (p.x + 1) * 50 + "%";
       tag.style.top = (1 - p.y) * 50 + "%";
-      tag.classList.toggle("halt", latest.t >= 5 && latest.off === i);
+      tag.classList.toggle(
+        "halt",
+        (latest.t >= 5 && latest.off === i) ||
+          latest.run.frames[latest.t].risk[n] >= 0.84,
+      );
     });
   }
   function environment() {
     const { run, t, forecast, layer, focus } = latest,
       f = run.frames[t];
-    ring.visible = focus >= 0;
+    if (district(f.damage, latest.night, f.rainfall))
+      renderer.shadowMap.needsUpdate = true;
+    rubble.count = 0;
+    f.damage.forEach((stress, k) => {
+      if (stress < 0.28) return;
+      const n = Math.floor(k / 11) * 12 + (k % 11);
+      const x = (xOf(n) + xOf(n + 1)) / 2,
+        z = zOf(n);
+      for (let i = 0; i < (stress === 1 ? 24 : 7); i++) {
+        const scale = 0.038 + 0.066 * Math.abs(Math.cos(k + i * 27));
+        put(
+          rubble,
+          x + 0.22 * Math.sin(17 * i + k),
+          0.028 + scale * 0.32,
+          z + (stress === 1 ? 0.12 : 0.17) + 0.14 * Math.cos(i * 21 + k),
+          scale,
+          scale * 0.75,
+          scale * 1.34,
+          i % 3 === 1 ? "#836555" : "#ba9c7e",
+          i,
+          k + i,
+        );
+      }
+    });
+    dirty(rubble);
+    ring.visible = focus >= 0 && latest.track < 0;
     if (focus >= 0) ring.position.set(xOf(focus), 0.06, zOf(focus));
     for (const m of [stripe, water, fire, smoke]) m.count = 0;
     links.forEach(([a, b], k) => {
@@ -314,10 +362,33 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     const { t, run, playing, duration, layer } = latest,
       f = run.frames[t];
     const u = playing ? Math.min(1, (performance.now() - start) / duration) : 0;
-    walkers.count = heads.count = cars.count = 0;
+    if (latest.track >= 0) cameraUpdate(u);
+    walkers.count =
+      heads.count =
+      cars.count =
+      limbs.count =
+      spray.count =
+      drops.count =
+        0;
+    const frac = (x: number) => x - Math.floor(x);
+    for (let j = 0; j < 1650 * f.rainfall; j++) {
+      const phase = frac(j * 0.5513 - 3 * (t + u));
+      put(
+        drops,
+        frac(j * 0.317631) * 16 - 2 + phase * 0.32,
+        phase * 3.5,
+        frac(j * 0.87319) * 11 - 2,
+        0.006,
+        0.07,
+        0.006,
+        "#e6f8ff",
+        0,
+        -0.09,
+      );
+    }
     if (layer)
       f.positions.forEach((n, id) => {
-        if (n < 0) return;
+        if (n < 0 || f.riding[id] >= 0) return;
         const person = run.people[id],
           to = run.frames[t + 1]?.positions[id] ?? n;
         const end = to < 0 ? person.node : to;
@@ -333,57 +404,154 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
             zOf(n) +
             (zOf(end) - zOf(n)) * progress +
             0.077 * Math.cos(id * 13.1);
-        const y = 0.102 + 0.006 * Math.sin(progress * Math.PI * 8 + id);
-        put(
-          walkers,
-          x,
-          y,
-          z,
-          0.022,
-          0.039,
-          0.022,
-          person.slow ? "#bd6cff" : "#fffcdf",
-        );
+        const stride = n === end ? 0 : Math.sin(progress * Math.PI * 10 + id);
+        const y = 0.106 + 0.005 * Math.abs(stride),
+          a = Math.atan2(zOf(n) - zOf(end), xOf(end) - xOf(n));
+        const shirt = person.slow ? "#bc79ff" : "#fffbdf";
+        put(walkers, x, y, z, 0.031, 0.047, 0.043, shirt, a);
         put(
           heads,
           x,
-          y + 0.05,
+          y + 0.04,
           z,
-          0.017,
+          0.016,
           0.019,
-          0.017,
-          person.slow ? "#f6dfff" : "#fffef8",
+          0.016,
+          ["#edb58d", "#9b6046", "#d49365", "#f8cfab"][id % 4],
         );
+        for (const side of [-1, 1]) {
+          const dx = side * Math.sin(a),
+            dz = side * Math.cos(a);
+          put(
+            limbs,
+            x + 0.011 * dx + side * 0.012 * stride * Math.cos(a),
+            y - 0.045,
+            z + 0.011 * dz - side * 0.012 * stride * Math.sin(a),
+            0.014,
+            0.051,
+            0.015,
+            "#19263a",
+            a,
+            side * stride * 0.6,
+          );
+          put(
+            limbs,
+            x + 0.027 * dx - side * 0.009 * stride * Math.cos(a),
+            y + 0.001,
+            z + 0.027 * dz + side * 0.009 * stride * Math.sin(a),
+            0.012,
+            0.044,
+            0.012,
+            shirt,
+            a,
+            -side * stride * 0.49,
+          );
+        }
       });
-    for (const { node: n, to } of f.vehicles) {
-      const x = xOf(n) + (xOf(to) - xOf(n)) * u,
-        z = zOf(n) + (zOf(to) - zOf(n)) * u,
-        hor = zOf(n) === zOf(to);
-      put(
-        cars,
-        x,
-        0.126,
-        z,
-        hor ? 0.205 : 0.105,
-        0.086,
-        hor ? 0.105 : 0.205,
-        "#f9faf6",
-      );
-      put(
-        cars,
-        x,
-        0.163,
-        z,
-        hor ? 0.213 : 0.11,
-        0.028,
-        hor ? 0.11 : 0.213,
-        "#e73d2c",
-      );
-      put(cars, x, 0.19, z, 0.107, 0.037, 0.08, "#17427e");
-      put(cars, x + 0.03, 0.216, z, 0.035, 0.014, 0.036, "#58dfff");
-      put(cars, x - 0.03, 0.216, z, 0.035, 0.014, 0.036, "#ff2d15");
+    const vehicles = [
+      ...f.vehicles.map((v) => ({
+        ...v,
+        role: "Crew",
+        target: -1,
+        status: "",
+      })),
+      ...f.responders,
+    ];
+    for (const [
+      i,
+      { node: n, to, role, target, status },
+    ] of vehicles.entries()) {
+      const x = T.MathUtils.lerp(xOf(n), xOf(to), u),
+        z = T.MathUtils.lerp(zOf(n), zOf(to), u),
+        a = Math.atan2(zOf(n) - zOf(to), xOf(to) - xOf(n));
+      const truck = role === "Engine",
+        medical = role === "Ambulance";
+      const body = truck ? "#e4422e" : medical ? "#fafbf6" : "#ffb434";
+      const length = truck ? 0.35 : medical ? 0.284 : 0.218;
+      const part = (
+        dx: number,
+        y: number,
+        dz: number,
+        w: number,
+        h: number,
+        d: number,
+        color: string,
+      ) => {
+        put(
+          cars,
+          x + dx * Math.cos(a) + dz * Math.sin(a),
+          y,
+          z - dx * Math.sin(a) + dz * Math.cos(a),
+          w,
+          h,
+          d,
+          color,
+          a,
+        );
+      };
+      part(0, 0.1, 0, length, 0.078, 0.133, body);
+      part(-0.035, 0.153, 0, length - 0.078, 0.066, 0.134, body);
+      part(length / 2 - 0.039, 0.151, 0, 0.069, 0.04, 0.128, "#173754");
+      part(length / 2 - 0.039, 0.177, 0, 0.072, 0.014, 0.131, body);
+      for (const side of [-1, 1]) {
+        for (const dir of [-1, 1])
+          part(
+            dir * length * 0.29,
+            0.059,
+            0.068 * side,
+            0.056,
+            0.062,
+            0.015,
+            "#132231",
+          );
+        part(
+          0,
+          0.114,
+          0.068 * side,
+          length * 0.99,
+          0.021,
+          0.006,
+          medical ? "#ee3128" : "#fff5c2",
+        );
+        part(
+          length / 2 - 0.04,
+          0.2,
+          0.037 * side,
+          0.038,
+          0.03,
+          0.056,
+          (Math.floor((t + u) * 3) + i) % 2 === Number(side > 0)
+            ? "#5af6ff"
+            : "#fc3323",
+        );
+        part(length / 2, 0.103, 0.042 * side, 0.007, 0.025, 0.028, "#fff3c3");
+      }
+      if (medical) {
+        part(-0.037, 0.19, 0, 0.106, 0.01, 0.032, "#e03027");
+        part(-0.037, 0.19, 0, 0.032, 0.01, 0.102, "#e03027");
+      }
+      if (truck) {
+        for (const side of [-1, 1])
+          part(-0.04, 0.204, side * 0.033, 0.24, 0.017, 0.012, "#e0e8ed");
+        for (let j = 0; j < 6; j++)
+          part(-0.15 + 0.041 * j, 0.204, 0, 0.011, 0.008, 0.068, "#dee6f0");
+        if (status === "Spraying")
+          for (let j = 0; j < 25; j++) {
+            const q = frac(j / 25 + u * 1.5);
+            put(
+              spray,
+              T.MathUtils.lerp(x, xOf(target), q) + 0.02 * Math.sin(j),
+              0.22 * (1 - q) + 1.55 * q * (1 - q),
+              T.MathUtils.lerp(z, zOf(target), q) + 0.03 * Math.cos(j),
+              0.018,
+              0.017,
+              0.018,
+              "#8bf5ff",
+            );
+          }
+      }
     }
-    for (const m of [walkers, heads, cars]) dirty(m);
+    for (const m of [walkers, heads, limbs, cars, drops, spray]) dirty(m);
     renderer.render(scene, camera);
     cancelAnimationFrame(raf);
     if (playing && u < 1) raf = requestAnimationFrame(draw);
@@ -453,7 +621,8 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
         latest.duration !== p.duration
       )
         start = performance.now();
-      if (!latest || latest.reset !== p.reset) pan.set(0, 0, 0);
+      if (!latest || latest.reset !== p.reset || latest.track !== p.track)
+        pan.set(0, 0, 0);
       latest = p;
       cameraUpdate();
       environment();

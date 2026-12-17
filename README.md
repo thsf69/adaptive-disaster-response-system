@@ -3,47 +3,68 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
-## V4.1 · Port Meridian
+## Relay V5 · Port Meridian
 
-Port Meridian is a fictional waterfront district rendered locally in Three.js. The 96 junctions and 163 street segments share their coordinates with the routing model. Only three bridges cross the river. Buildings, moored boats, parked cars and surrounding neighborhoods provide visual context. They do not generate simulated traffic or change road capacity.
+Port Meridian is a fictional waterfront district with 96 junctions, 163 street segments, three river bridges and four shelters. V5 runs locally in the browser. A standalone HTML build also contains the V3 replay lab. The server adds the original V3 Mesa model and optional PostgreSQL archive.
 
-**Explore the city.** Choose Expand, zoom in with + and drag the district. Select a junction or a crew card to see local risk, connections and current pedestrian flow. Fit restores the camera. Escape closes expanded view. The red and white vehicles represent simulated road crews. Hide flow removes the pedestrian and open-road flow markers. Without WebGL2 a simplified canvas map supports playback, rotation and the overhead view.
+### Try the studio
 
-**Run a stress test.** Try 1,800 residents and compare 12 versus 60 intake slots per site per turn. Keep all other settings fixed. Compare intake queues and road queues, then close the central bridge and repeat. Changing settings recomputes all 30 turns. The bridge closure lasts the entire run, while a selected intake halt starts on turn 5.
+1. Press **Run** to play the compound flood and earthquake from turn 4. Scrub across the aftershock at turn 7. Reset returns to turn zero.
+2. Choose **Wildfire** and select an engine in **Response fleet**. Watch the vehicle approach a fire, then spray from a nearby junction. **Fit** releases the camera. Change the fire engine count to zero and compare the result using the same seed.
+3. Select an ambulance to follow a pickup. **On board** includes current pickups. **By ambulance** counts completed admissions only. Riders remain in the outside population until admitted.
+4. Use **All settings** to switch crew dispatch, set a bridge closure or halt one shelter's intake from turn 5. Try 1,800 residents and compare 12 versus 60 intake slots per site. Changing a setting recomputes all 30 turns at the same point in the timeline.
+5. **Study report** downloads a printable HTML comparison with scenarios, arrival curves, response statistics and shelter loads. **Results CSV** exports three summaries. **Run 10 seeds** runs a separate batch and exports 30 rows.
 
-### Evacuation studio
+The Three.js view supports pan, zoom, overhead view, rotation, expansion and inspection of individual junctions. Escape closes the expanded view. White vehicles with crosses are ambulances, red trucks are fire engines and amber vehicles are road crews. Select **Day → night**, **Daylight** or **Night** for lighting. Rain and lighting are separate. Lighting changes only the view. Devices without WebGL2 get a simpler canvas map with playback, rotation and vehicle tracking.
 
-Open the dashboard and press **Run**. The initial view is turn 4 of a compound flood and earthquake. Use the slider to inspect turn 7, when the simulated aftershock arrives. Switch between 3D and overhead views, rotate the city and compare the three routing policies. Choose an intake halt to stop new admissions at one shelter from turn 5 onward. Residents already sheltered stay in place.
+### Model assumptions
 
-V4.1 runs entirely in TypeScript in the browser, including when served by FastAPI. It needs no external data or API keys. The **V3 lab** link retains the original Mesa server, archive, manual road closures and offline replay. The models have different assumptions and their results are not interchangeable.
+- Each resident has a persistent ID, a seeded starting junction, a departure turn from 0 to 3, a mobility class and a queue history. Homes are more concentrated in the west and south. Slower walkers rest for one turn after a move. Their proportion is a sampling probability. Figures can overlap in a crowd.
+- Each road shares pedestrian capacity across both directions. Dry capacity is 15 on local roads, 24 on avenues and 13 on bridges. At endpoint risk 0.48 the multiplier drops to 0.55. The rain multiplier is 1 minus 0.26 times rain intensity. Round down after applying both multipliers. Opposing requests cut the result by another 20%, rounded down. Risk of at least 0.84 at either endpoint closes the road to everyone.
+- Flood intensity rises along the river and recedes after turn 17. Earthquake intensity decays between shocks. Compound uses the larger of flood and earthquake risk. Wind can move a wildfire east or west. Rain follows a synthetic wave until turn 24, raising flood levels and dampening fire. These intensities have no physical units.
+- Shaking and heat accumulate damage on developed blocks. Each block has a fixed resistance. Visible damage starts above 28% and full collapse closes the northern road with debris for the rest of the run. This is a block-level rule with illustrative 3D geometry. It does not model structural mechanics, injuries or individual building occupancy.
+- Distance minimizes street length. Reactive adds four times peak endpoint risk and prior pedestrian flow divided by base capacity. Forecast substitutes an extrapolation of the last observed risk change over two turns, clipped to [0,1]. All obey current closures. The **Forecast +2** overlay changes the hazard display without moving people into the future.
+- Ambulances collect up to four departure-ready slower residents at their own junction. Riders have priority for temporary bed reservations and admission slots. Walkers then compete by descending risk, previous wait and ascending ID. At an intake halt, existing occupants stay inside. People without accessible space keep trying. All responders travel at most one open edge per turn on a separate service lane. Travel times are independent of edge length.
+- Fire engines choose a reachable staging junction at or adjacent to a fire. A spray reduces the next turn's intensity by up to 0.42 at the target and 0.085 at each neighboring junction. Remaining suppression decays by 26% per turn. Suppression changes the local hazard field, while the underlying wind-driven front remains scripted.
+- Default crews respond to bottlenecks by excess demand and travel cost. A crew at a road endpoint can add nine crossing slots for the turn. Each road can have at most one crew. Dispatch is reconsidered every turn.
+- Counts describe the start of the displayed turn. Planned actions describe the next transition. Exposure counts outside person-turns at risk ≥ 0.5, including riders. Queue turns sum residents delayed by roads or shelter intake. Neither is a health outcome.
 
-### Model
+### Experimental crew policy
 
-- Each resident has an ID, a seeded starting junction, a departure turn from 0 to 3, a mobility class and a queue history. The slower walker setting is a sampling probability. Slower walkers rest for one turn after a move. At each turn residents compete for temporary bed reservations by descending local risk, road wait and then ascending ID.
-- Homes are sampled more densely in the west and south. Each local road shares 15 slots between directions, an avenue 24 and a bridge 13. At endpoint risk 0.48, capacity drops to 55% rounded down. At 0.84 the road closes. Competing requests in both directions reduce remaining capacity by 20% rounded down.
-- Each turn, crews are matched to bottlenecks by excess demand and route cost. They move at most one open road per turn on a separate vehicle channel. A crew already at a bottleneck endpoint can add nine crossing slots for that turn. Crews may be reassigned in the next turn. Intake throughput caps new admissions separately from beds. Residents denied admission wait before their final crossing.
-- Flood intensity follows a synthetic riverbank elevation pattern, peaks at turn 17 and then falls. Fire spread can shift west or east and is attenuated across the river. Earthquake intensity decays between shocks. Compound takes the maximum of flood and earthquake intensity. Overlays are illustrative, without physical units.
-- Distance routing minimizes street length. Reactive adds four times peak endpoint risk and prior pedestrian flow divided by base capacity. Forecast replaces current risk with two-turn trend estimates clipped to [0,1]. These are deterministic routing heuristics. Even though distances vary, a move always takes one step. No empirical travel times, machine learning or real hazard forecasts are used.
-- White and purple markers track individuals and can overlap. Building geometry is decorative. Motion interpolates positions for display. The forecast overlay changes hazard shading only. Counts describe the start of the displayed turn, and next moves refer to the upcoming transition.
-- Exposure is unsheltered person-turns at risk ≥ 0.5. Queue turns sum residents delayed by roads or shelter intake. These metrics do not estimate injury or survival.
+**All settings → Crew dispatch → Q-learning** selects a small shared Q-table for road crews. Pedestrian routing, ambulance dispatch and fire engines retain their own rules. There is no online learning during replay.
 
-### Reproducible experiments
+From `frontend`, use Node 24 and run `node train.mjs` to regenerate `src/v4/learned.ts`. Run `node train.mjs --evaluate` in a fresh process to compare the saved policy with greedy dispatch. Rebuild the browser bundle after retraining.
 
-Select **Run 10 seeds** for matched runs from the selected seed through seed + 9. Each seed changes the population, with identical people and hazards across policies. The batch reports means and sample standard deviations and offers a raw CSV. Results CSV exports the three current single-seed summaries. Missing 90% milestones are blank in CSV.
+- Training uses 360 fixed episodes with seeds 1000–1359. Each crew observes whether any unclaimed job is local, whether jobs outnumber crews, and whether any excess reaches nine. Actions rank bottlenecks by excess, proximity or relief per travel cost. Crews share parameters and claim different jobs in turn.
+- The reward is the actual number of pedestrian crossings above the unstaffed limit, with a travel penalty of 0.2. Learning rate is 0.075, discount is 0.78 and exploration decreases from 0.85 toward 0.05. An idle interval ends the reward sequence.
+- Evaluation uses 48 matched cases with seeds 2000–2047 across hazards, routing policies, weather, population and intake settings. These are means over those cases.
 
-With the default compound scenario, 1,200 residents, 340 beds per site, three crews and seeds 42–51, these are the 30-turn means.
+| Dispatch | Extra crossings | Queue turns | Sheltered | Exposure |
+| --- | ---: | ---: | ---: | ---: |
+| Greedy | 86.50 | 3041.23 | 923.23 | 754.04 |
+| Q-learning | 118.21 | 3007.75 | 922.25 | 762.92 |
+
+The learned crews used more extra crossing slots and reduced waiting on average. Mean admissions fell slightly and exposure rose. Greedy remains the default. These results depend on the reward, the simulator and the sampled cases.
+
+### Matched routing experiments
+
+The batch varies the population seed from the chosen seed through seed + 9. All policies start each seed with the same residents and hazards. Engine movement can change subsequent fire intensity. The UI reports means and sample standard deviations. Missing 90% milestones are blank in CSV.
+
+Default compound scenario, 1,200 residents, 340 beds per site, 36 intake slots, showers, damage on, four ambulances, three greedy road crews, seeds 42–51, 30 turns.
 
 | Policy | Sheltered | Exposure | Queue turns |
 | --- | ---: | ---: | ---: |
-| Forecast | 1139.7 | 625.9 | 1193.5 |
-| Reactive | 1139.3 | 623.7 | 1085.7 |
-| Distance | 1110.1 | 847.9 | 1516.2 |
+| Forecast | 1140.0 | 655.6 | 1673.1 |
+| Reactive | 1145.5 | 646.8 | 1591.5 |
+| Distance | 1121.5 | 944.1 | 1967.8 |
 
-Forecast and Reactive differed by less than one resident on average. Reactive had the lowest mean exposure and fewest queue turns. The ten samples do not establish a universal winner. These findings apply only to this synthetic experiment.
+Reactive had the highest mean admissions and the lowest mean exposure and waiting in this sample. All three policies reached 90% on every seed. These ten runs cannot establish a universal winner.
 
-### Build and test V4
+### Build and test V5
 
-With Node 24, run `npm ci`, `node --test model.test.mjs` and `npm run build` in frontend. From the project root run `python standalone.py Relay-v4.1.html` to produce one portable file with both labs. Open it directly. For browser checks install Python Playwright and Chromium, then run `python check_v4.py` and `python check_dashboard.py`. Set CHROMIUM for a custom executable. Each script also accepts a server URL.
+With Node 24, run `npm ci`, `node --test model.test.mjs` and `npm run build` in `frontend`. From the project root run `python standalone.py Relay-v5.html` to produce one portable file with both labs. Open it directly or serve that file statically. The standalone marker keeps V3 in local replay mode even over HTTPS. For the FastAPI backend, serve the regular build as described below.
+
+For browser checks install Python Playwright and Chromium, then run `python check_v4.py` and `python check_dashboard.py` from the root with the standalone file present. The first script covers the current studio and the second covers V3. Set `CHROMIUM` for a custom executable, or `BASIC_MAP=1` to force the studio fallback. Each script also accepts a server URL.
 
 ### Start locally
 
@@ -105,6 +126,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v4.1.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v5.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

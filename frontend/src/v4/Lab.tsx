@@ -10,6 +10,7 @@ import {
 } from "./model";
 import { Waterfront } from "./Waterfront";
 import { links, roadType, sites } from "./model";
+import { download, report } from "./report";
 import "./lab.css";
 const colors = ["#60edd1", "#b8a3ff", "#ffcf7c"];
 const num = (n: number) => n.toLocaleString("en-US");
@@ -27,6 +28,11 @@ const options = {
   intake: [12, 24, 36, 60],
   bridge: [-1, 2, 5, 9],
   wind: [-1, 0, 1],
+  weather: [0, 1, 2],
+  ambulances: [0, 2, 4, 6],
+  engines: [0, 1, 2, 4],
+  damage: [1, 0],
+  dispatch: [0, 1],
 };
 const labels = [
   "Scenario",
@@ -40,19 +46,31 @@ const labels = [
   "Intake / turn",
   "Bridge closure",
   "Fire spread",
+  "Weather",
+  "Ambulances",
+  "Fire engines",
+  "Block damage",
+  "Crew dispatch",
 ];
 const label = (k: string, v: number | string) =>
-  k === "bridge"
-    ? { [-1]: "None", 2: "West", 5: "Central", 9: "East" }[+v]
-    : k === "wind"
-      ? ["West", "Calm", "East"][+v + 1]
-      : k === "slow"
-        ? v + "%"
-        : k === "severity"
-          ? ["Low", "Medium", "High"][+v - 1]
-          : k === "outage"
-            ? ["None", "Site A", "Site B", "Site C", "Site D"][+v + 1]
-            : v;
+  k === "weather"
+    ? ["Clear", "Showers", "Storm"][+v]
+    : k === "damage"
+      ? ["Off", "On"][+v]
+      : k === "dispatch"
+        ? ["Greedy", "Q-learning"][+v]
+        : k === "bridge"
+          ? { [-1]: "None", 2: "West", 5: "Central", 9: "East" }[+v]
+          : k === "wind"
+            ? ["West", "Calm", "East"][+v + 1]
+            : k === "slow"
+              ? v + "%"
+              : k === "severity"
+                ? ["Low", "Medium", "High"][+v - 1]
+                : k === "outage"
+                  ? ["None", "Site A", "Site B", "Site C", "Site D"][+v + 1]
+                  : v;
+const keys = Object.keys(options) as (keyof Settings)[];
 type Trial = ReturnType<typeof summary> & { seed: number; policy: Policy };
 function exportCSV(c: Settings, data: Trial[]) {
   const rows = data.map((d) => ({ ...c, ...d }));
@@ -60,11 +78,7 @@ function exportCSV(c: Settings, data: Trial[]) {
     Object.keys(rows[0]).join(","),
     ...rows.map((r) => Object.values(r).join(",")),
   ].join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  a.download = "relay-v4-" + c.hazard + ".csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+  download("relay-v5-" + c.hazard + ".csv", "text/csv", text);
 }
 function Batch({ cfg }: { cfg: Settings }) {
   const [rows, set] = useState<Trial[]>([]),
@@ -108,8 +122,9 @@ function Batch({ cfg }: { cfg: Settings }) {
       </h2>
       <p>
         Seeds {cfg.seed}–{cfg.seed + 9} vary the residents and starting
-        positions. Each policy faces the same hazard and population per seed.
-        Figures show mean ± sample standard deviation.
+        positions. Each policy starts with the same hazards and residents.
+        Engine dispatch can change later fire intensity. Figures show mean ±
+        sample standard deviation.
       </p>
       {rows.length === 30 && (
         <>
@@ -161,6 +176,9 @@ function Batch({ cfg }: { cfg: Settings }) {
 export default function Lab() {
   const [cfg, set] = useState(defaults),
     [focus, select] = useState(-1),
+    [track, follow] = useState(-1),
+    [lighting, light] = useState(0),
+    [advanced, settings] = useState(false),
     [zoom, magnify] = useState(1),
     [home, recenter] = useState(0),
     [layer, layers] = useState(true),
@@ -180,6 +198,7 @@ export default function Lab() {
     return () => window.removeEventListener("keydown", key);
   }, []);
   function fit() {
+    follow(-1);
     magnify(1);
     rotate(14);
     recenter((v) => v + 1);
@@ -212,7 +231,7 @@ export default function Lab() {
     <main className="lab">
       <header>
         <b>
-          <span className="logo">◈</span> Relay <em>4.1</em>
+          <span className="logo">◈</span> Relay <em>5.0</em>
         </b>
         <span>Adaptive Disaster Response System</span>
         <small>PORT MERIDIAN　 /　 SIMULATION</small>
@@ -240,23 +259,62 @@ export default function Lab() {
               layers(true);
               flat(false);
               show(false);
+              light(0);
+              settings(false);
               rate(1);
             }}
           >
             Reset
           </button>
           <button onClick={() => exportCSV(cfg, totals)}>↓ Results CSV</button>
+          <button
+            className="report"
+            onClick={() =>
+              report(
+                cfg,
+                runs,
+                keys.map(
+                  (k, i) =>
+                    labels[i] + " <strong>" + label(k, cfg[k]) + "</strong>",
+                ),
+              )
+            }
+          >
+            ↓ Study report
+          </button>
         </div>
       </div>
-      <section className="controls">
-        {(Object.keys(options) as (keyof Settings)[]).map((k, i) => (
-          <label key={k}>
+      <section className={advanced ? "controls advanced" : "controls"}>
+        {keys.map((k, i) => (
+          <label
+            key={k}
+            className={
+              [
+                "slow",
+                "outage",
+                "seed",
+                "intake",
+                "bridge",
+                "wind",
+                "damage",
+                "dispatch",
+              ].includes(k)
+                ? "extra"
+                : ""
+            }
+          >
             {labels[i]}
             <select
-              disabled={k === "wind" && cfg.hazard !== "Wildfire"}
+              disabled={
+                ((k === "wind" || k === "engines") &&
+                  cfg.hazard !== "Wildfire") ||
+                (k === "dispatch" && !cfg.teams) ||
+                (k === "damage" && cfg.hazard === "Flood")
+              }
               value={cfg[k]}
               onChange={(e) => {
                 play(false);
+                if (track >= 0) fit();
                 set({
                   ...cfg,
                   [k]: k === "hazard" ? e.target.value : +e.target.value,
@@ -271,6 +329,13 @@ export default function Lab() {
             </select>
           </label>
         ))}
+        <button
+          className="more"
+          aria-expanded={advanced}
+          onClick={() => settings(!advanced)}
+        >
+          {advanced ? "Fewer settings −" : "All settings +"}
+        </button>
       </section>
       <div className="layout">
         <section className={wide ? "scene wide" : "scene"}>
@@ -293,11 +358,67 @@ export default function Lab() {
               ))}
             </div>
           </h2>
+          <div className="transport">
+            <button
+              className="primary"
+              onClick={() => {
+                if (t === 30) time(0);
+                play(!playing);
+              }}
+            >
+              {playing ? "Ⅱ Pause" : t === 30 ? "↻ Replay" : "▷ Run"}
+            </button>
+            <button
+              aria-label="Previous"
+              disabled={!t}
+              onClick={() => seek(t - 1)}
+            >
+              −
+            </button>
+            <b>{t} / 30</b>
+            <button
+              aria-label="Next"
+              disabled={t === 30}
+              onClick={() => seek(t + 1)}
+            >
+              +
+            </button>
+            <input
+              aria-label="Turn"
+              type="range"
+              min={0}
+              max={30}
+              value={t}
+              onChange={(e) => seek(+e.target.value)}
+            />
+            <select
+              aria-label="Speed"
+              value={speed}
+              onChange={(e) => rate(+e.target.value)}
+            >
+              {[0.5, 1, 2, 4].map((s) => (
+                <option value={s} key={s}>
+                  {s}×
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="stage">
             <Waterfront
+              night={
+                lighting === 0
+                  ? Math.min(1, Math.max(0, (t - 8) / 14))
+                  : lighting === 2
+                    ? 1
+                    : 0
+              }
+              track={track}
               zoom={zoom}
               focus={focus}
-              select={select}
+              select={(n) => {
+                if (track >= 0) fit();
+                select(n);
+              }}
               layer={layer}
               reset={home}
               run={run}
@@ -309,11 +430,20 @@ export default function Lab() {
               playing={playing}
               duration={duration}
             />
+            {track >= 0 && (
+              <button className="tracking" onClick={fit}>
+                Following {f.responders[track].role}{" "}
+                {track < cfg.ambulances
+                  ? track + 1
+                  : track - cfg.ambulances + 1}{" "}
+                · {f.responders[track].status}　×
+              </button>
+            )}
             <div className="zoomnav">
               <button
                 aria-label="Zoom in"
-                disabled={zoom >= 4}
-                onClick={() => magnify(Math.min(4, zoom + 0.5))}
+                disabled={zoom >= 8}
+                onClick={() => magnify(Math.min(8, zoom + 0.5))}
               >
                 +
               </button>
@@ -345,6 +475,16 @@ export default function Lab() {
             </div>
           </div>
           <div className="key">
+            <select
+              className="lightmode"
+              aria-label="Lighting"
+              value={lighting}
+              onChange={(e) => light(+e.target.value)}
+            >
+              <option value={0}>Day → night</option>
+              <option value={1}>Daylight</option>
+              <option value={2}>Night</option>
+            </select>
             <span>● Standard</span>
             <span>● Slower</span>
             <span>━ Flow</span>
@@ -395,55 +535,10 @@ export default function Lab() {
             </div>
           ) : (
             <p className="hint">
-              Drag to pan · Select a junction for road conditions · Red and
-              white vehicles are response crews.
+              Drag to pan · Select a junction to inspect roads · Choose a
+              vehicle below to follow it.
             </p>
           )}
-          <div className="transport">
-            <button
-              className="primary"
-              onClick={() => {
-                if (t === 30) time(0);
-                play(!playing);
-              }}
-            >
-              {playing ? "Ⅱ Pause" : t === 30 ? "↻ Replay" : "▷ Run"}
-            </button>
-            <button
-              aria-label="Previous"
-              disabled={!t}
-              onClick={() => seek(t - 1)}
-            >
-              −
-            </button>
-            <b>{t} / 30</b>
-            <button
-              aria-label="Next"
-              disabled={t === 30}
-              onClick={() => seek(t + 1)}
-            >
-              +
-            </button>
-            <input
-              aria-label="Turn"
-              type="range"
-              min={0}
-              max={30}
-              value={t}
-              onChange={(e) => seek(+e.target.value)}
-            />
-            <select
-              aria-label="Speed"
-              value={speed}
-              onChange={(e) => rate(+e.target.value)}
-            >
-              {[0.5, 1, 2, 4].map((s) => (
-                <option value={s} key={s}>
-                  {s}×
-                </option>
-              ))}
-            </select>
-          </div>
           <p>
             {forecast
               ? "The overlay projects two turns using the most recent change in risk. Roads and people stay at the selected turn."
@@ -455,6 +550,25 @@ export default function Lab() {
                     ? "Flooding rises through turn 17, then recedes."
                     : "Wind shifts the fire front. The river slows its spread."}
           </p>
+          <div className="intakes">
+            <h2>
+              Shelter intake <small>{cfg.intake} / SITE / TURN</small>
+            </h2>
+            {f.used.map((n, i) => (
+              <div className="site" key={i}>
+                Site {"ABCD"[i]}{" "}
+                <span>
+                  {f.risk[sites[i]] >= 0.84
+                    ? "Hazard · "
+                    : cfg.outage === i && t >= 5
+                      ? "Halted · "
+                      : ""}
+                  {n} / {cfg.beds}
+                </span>
+                <progress value={n} max={cfg.beds} />
+              </div>
+            ))}
+          </div>
         </section>
         <aside>
           <section>
@@ -484,6 +598,43 @@ export default function Lab() {
             </div>
             <div className="pair">
               Slower pace <b>{pct(f.slowSafe, slow)}</b>
+            </div>
+          </section>
+          <section>
+            <h2>
+              Field response{" "}
+              <small>
+                {label("weather", cfg.weather)} · {Math.round(f.rainfall * 100)}
+                %
+              </small>
+            </h2>
+            <div className="counts">
+              <div>
+                By ambulance<b>{f.assisted}</b>
+              </div>
+              <div>
+                On board
+                <b>
+                  {f.responders.reduce((n, v) => n + v.passengers.length, 0)}
+                </b>
+              </div>
+              <div>
+                Collapsed blocks<b>{f.damage.filter((v) => v === 1).length}</b>
+              </div>
+              <div>
+                Engines spraying
+                <b>
+                  {f.responders.filter((v) => v.status === "Spraying").length}
+                </b>
+              </div>
+            </div>
+            <div className="pair">
+              Debris closures
+              <b>{f.roads.filter((r) => r.reason === "Debris").length}</b>
+            </div>
+            <div className="pair">
+              Crew dispatch
+              <b>{cfg.teams ? label("dispatch", cfg.dispatch) : "Off"}</b>
             </div>
           </section>
           <section>
@@ -532,25 +683,6 @@ export default function Lab() {
               </div>
             ))}
           </section>
-          <section>
-            <h2>
-              Shelter intake <small>{cfg.intake} / SITE / TURN</small>
-            </h2>
-            {f.used.map((n, i) => (
-              <div className="site" key={i}>
-                Site {"ABCD"[i]}{" "}
-                <span>
-                  {f.risk[sites[i]] >= 0.84
-                    ? "Hazard · "
-                    : cfg.outage === i && t >= 5
-                      ? "Halted · "
-                      : ""}
-                  {n} / {cfg.beds}
-                </span>
-                <progress value={n} max={cfg.beds} />
-              </div>
-            ))}
-          </section>
         </aside>
       </div>
       {t < 30 && (
@@ -572,17 +704,58 @@ export default function Lab() {
       )}
       <section className="dispatch">
         <h2>
-          Response crews <small>TURN {t}</small>
+          Response fleet <small>TURN {t}</small>
         </h2>
+        {f.responders.length > 0 && (
+          <div className="fleet rescues">
+            {f.responders.map((v, i) => (
+              <button
+                key={i}
+                className={v.role}
+                aria-pressed={track === i}
+                onClick={() => {
+                  seek(t);
+                  select(-1);
+                  if (track === i) fit();
+                  else {
+                    follow(i);
+                    magnify(4);
+                    recenter((v) => v + 1);
+                  }
+                  document
+                    .querySelector(".stage")
+                    ?.scrollIntoView({ block: "center" });
+                }}
+              >
+                <b>
+                  {v.role} {i < cfg.ambulances ? i + 1 : i - cfg.ambulances + 1}{" "}
+                  · J{v.node + 1}
+                </b>
+                <span>
+                  {v.status}
+                  {v.role === "Ambulance"
+                    ? " · " + v.passengers.length + "/4"
+                    : v.target >= 0
+                      ? " · J" + (v.target + 1)
+                      : ""}
+                </span>
+                <small>
+                  {track === i ? "Stop following" : "Follow vehicle →"}
+                </small>
+              </button>
+            ))}
+          </div>
+        )}
         {f.vehicles.length === 0 ? (
           <p>Crews disabled for this run.</p>
         ) : (
-          <div className="fleet">
+          <div className="fleet roads">
             {f.vehicles.map(({ node, to, job }, i) => (
               <button
                 key={i}
                 onClick={() => {
                   seek(t);
+                  fit();
                   select(node);
                   document
                     .querySelector(".stage")
@@ -590,7 +763,7 @@ export default function Lab() {
                 }}
               >
                 <b>
-                  Unit {i + 1} · J{node + 1}
+                  Road crew {i + 1} · J{node + 1}
                 </b>
                 <span>
                   {job < 0
@@ -626,6 +799,8 @@ export default function Lab() {
                   "90% by turn",
                   "Exposure",
                   "Queue turns",
+                  "By ambulance",
+                  "Collapsed blocks",
                 ].map((k) => (
                   <th key={k}>{k}</th>
                 ))}
@@ -640,6 +815,8 @@ export default function Lab() {
                   <td>{v.turn90 ?? "—"}</td>
                   <td>{num(v.exposure)}</td>
                   <td>{num(v.queueTurns)}</td>
+                  <td>{v.assisted}</td>
+                  <td>{v.collapsed}</td>
                 </tr>
               ))}
             </tbody>
@@ -653,13 +830,28 @@ export default function Lab() {
         <details>
           <summary>How the model works</summary>
           <p>
-            Each dot tracks one resident. Slower walkers rest for one turn after
-            moving. Residents leave at turns 0–3. Distance uses street length.
-            Opposing streams reduce road capacity. Crews travel to busy roads
-            before adding capacity. Reactive adds current hazard and traffic
-            costs. Forecast uses a two-turn trend instead of current risk. All
-            three obey actual closures. Intake halts prevent new arrivals from
-            turn 5 onward. Reset starts at turn zero.
+            Each pedestrian represents one resident. Slower walkers rest for one
+            turn after moving. Residents leave at turns 0–3. Distance uses
+            street length. Opposing streams reduce road capacity. Crews travel
+            to busy roads before adding capacity. Reactive adds current hazard
+            and traffic costs. Forecast uses a two-turn trend instead of current
+            risk. All three obey actual closures. Intake halts prevent new
+            arrivals from turn 5 onward. Reset starts at turn zero.
+          </p>
+          <p>
+            Ambulances collect up to four slower residents at a junction. They
+            use a service lane and receive priority at intake. Riders stay
+            exposed until admission. Fire engines work within one block of a
+            fire and reduce its intensity from the next turn. Rain reduces road
+            capacity, raises flood levels and dampens fire. The weather
+            percentage shows modeled rain intensity. Lighting only changes the
+            view.
+          </p>
+          <p>
+            Shaking and fire can damage a block. Collapse leaves debris across
+            its northern street. The optional Q-learning dispatcher uses a
+            shared table trained on 360 synthetic runs. Its reward favors extra
+            pedestrian crossings. It can increase exposure or reduce admissions.
           </p>
         </details>
       </section>

@@ -1,8 +1,19 @@
 import * as T from "three";
-import { bridges, links, roadType, xOf, zOf, xs, zs, sites } from "./model";
+import {
+  bridges,
+  parks,
+  links,
+  roadType,
+  xOf,
+  zOf,
+  xs,
+  zs,
+  sites,
+} from "./model";
 
 // Compact instance batches keep thousands of architectural details in a few draws.
 export class Batch {
+  mesh!: T.InstancedMesh;
   transforms: T.Matrix4[] = [];
   colors: T.Color[] = [];
   constructor(public geometry: T.BufferGeometry) {}
@@ -34,6 +45,7 @@ export class Batch {
     });
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
+    this.mesh = mesh;
     scene.add(mesh);
   }
 }
@@ -46,6 +58,25 @@ export function build(scene: T.Scene) {
     detail = new Batch(new T.BoxGeometry()),
     leaf = new Batch(new T.IcosahedronGeometry(1, 0)),
     roof = new Batch(new T.ConeGeometry(0.71, 1, 4));
+  const batches = [mass, detail, leaf, roof];
+  const ranges: { b: number; start: number[]; end: number[]; stage: number }[] =
+    [];
+  const counts = () => batches.map((b) => b.colors.length);
+  const lamps = new Batch(new T.BoxGeometry());
+  const litBlocks: number[] = [];
+  let block = -1;
+  function glow(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) {
+    const i = litBlocks.length;
+    lamps.add(x, y, z, w, h, d, i % 5 === 0 ? "#c6e4ff" : "#ffce84");
+    litBlocks.push(block);
+  }
   const box = mass.add.bind(mass),
     trim = detail.add.bind(detail);
   const tree = (x: number, z: number, s = 0.075) => {
@@ -106,6 +137,8 @@ export function build(scene: T.Scene) {
       pick(["#b65436", "#d27a50", "#993f36", "#647286", "#e69562"]),
       Math.PI / 4,
     );
+    if ((x * 173) % 1 < 0.66)
+      glow(x + w * 0.27, 0.02 + h * 0.5, z + d * 0.5, 0.04, 0.034, 0.011);
     trim(x + w * 0.27, h + 0.069, z, 0.027, 0.08, 0.027, "#b89a80");
     for (const side of [-1, 1])
       for (const dx of [-0.27, 0.27])
@@ -135,6 +168,26 @@ export function build(scene: T.Scene) {
     box(x, h / 2 + 0.01, z, w, h, d, wall);
     for (let j = 0; j < levels; j++) {
       const y = 0.063 + j * 0.085;
+      for (let k = -1; k <= 1; k++) {
+        if (Math.abs(Math.sin(x * 745 + z * 6 + k * 2 + j * 0.73)) > 0.69)
+          glow(
+            x + (k + 0.5) * w * 0.222,
+            y,
+            z + d / 2,
+            0.127 * w,
+            0.026,
+            0.012,
+          );
+        if (Math.abs(Math.cos(z * 87 - k + j * 53)) > 0.77)
+          glow(
+            x + w / 2,
+            y,
+            z + (k + 0.5) * d * 0.222,
+            0.012,
+            0.026,
+            0.108 * d,
+          );
+      }
       if (glass) trim(x, y, z, w + 0.008, 0.012, d + 0.008, frame);
       else {
         trim(x, y, z, w + 0.004, 0.037, d + 0.004, "#486170");
@@ -194,9 +247,11 @@ export function build(scene: T.Scene) {
         z = (zs[j] + zs[j + 1]) / 2,
         w = xs[i + 1] - xs[i] - 0.24,
         d = zs[j + 1] - zs[j] - 0.24;
-      const park = [1, 17, 29, 45, 59, 75].includes(j * 11 + i);
+      block = j * 11 + i;
+      const park = parks.includes(block);
       box(x, 0.005, z, w + 0.06, 0.027, d + 0.06, concrete);
       box(x, 0.019, z, w, 0.006, d, park || j > 4 || i < 3 ? lawn : "#b4b8b8");
+      const start = counts();
       if (park) {
         trim(x, 0.025, z, w, 0.005, 0.048, "#dfd8c1");
         trim(x, 0.025, z, 0.048, 0.005, d, "#dfd8c1");
@@ -250,7 +305,9 @@ export function build(scene: T.Scene) {
         );
         tree(x + w * 0.29, z + d * 0.29);
       }
+      ranges.push({ b: block, start, end: counts(), stage: 0 });
     }
+  block = -1;
   links.forEach(([a, b], k) => {
     const x = (xOf(a) + xOf(b)) / 2,
       z = (zOf(a) + zOf(b)) / 2,
@@ -258,6 +315,12 @@ export function build(scene: T.Scene) {
     const length = horizontal ? xOf(b) - xOf(a) : zOf(b) - zOf(a);
     const bridge = roadType[k] === "Bridge",
       w = roadType[k] === "Local" ? 0.132 : 0.181;
+    if (roadType[k] !== "Local") {
+      const u = x + (horizontal ? 0 : 0.104),
+        v = z + (horizontal ? 0.104 : 0);
+      trim(u, 0.103, v, 0.009, 0.171, 0.009, "#4d555c");
+      glow(u, 0.19, v, 0.029, 0.014, 0.029);
+    }
     function strip(
       u: number,
       v: number,
@@ -356,10 +419,76 @@ export function build(scene: T.Scene) {
     trim(x, 0.136, z, 0.063, 0.007, 0.24, "white");
   }
   mass.bake(scene);
-  lightDistrict(scene);
+  const { key, sky } = lightDistrict(scene);
   detail.bake(scene, false);
   leaf.bake(scene);
   roof.bake(scene);
+  lamps.bake(scene, false);
+  const windows = new T.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+  });
+  (lamps.mesh.material as T.Material).dispose();
+  lamps.mesh.material = windows;
+  lamps.mesh.frustumCulled = false;
+  const rubble = new T.Color("#786354"),
+    tint = new T.Color(),
+    flat = new T.Matrix4();
+  let lastLight = -1;
+  return (damage: number[], night: number, rain: number) => {
+    key.color
+      .set("#ffeed4")
+      .lerp(new T.Color("#ff9654"), Math.sin(night * Math.PI))
+      .lerp(new T.Color("#94bfff"), night);
+    key.intensity = (2.2 - 1.88 * night) * (1 - 0.52 * rain);
+    sky.color.set("#f2fbff").lerp(new T.Color("#81b5fd"), night);
+    sky.intensity = 1.66 - 1.12 * night;
+    (scene.background as T.Color)
+      .set("#aecad7")
+      .lerp(new T.Color("#122441"), night);
+    scene.fog!.color.copy(scene.background as T.Color);
+    windows.opacity = Math.min(1, night * 1.35);
+    lamps.mesh.visible = night > 0;
+    let changed = false;
+    for (const group of ranges) {
+      const stage = damage[group.b] === 1 ? 2 : damage[group.b] > 0.28 ? 1 : 0;
+      if (stage === group.stage) continue;
+      group.stage = stage;
+      changed = true;
+      batches.forEach((batch, j) => {
+        for (let i = group.start[j]; i < group.end[j]; i++) {
+          const height =
+            stage === 2
+              ? 0.08 + 0.13 * Math.sin(i * 0.86) ** 2
+              : stage === 1
+                ? 0.87
+                : 1;
+          flat.makeScale(1, height, 1);
+          flat.elements[13] = 0.02 * (1 - height);
+          batch.mesh.setMatrixAt(i, flat.multiply(batch.transforms[i]));
+          batch.mesh.setColorAt(
+            i,
+            tint.copy(batch.colors[i]).lerp(rubble, stage * 0.43),
+          );
+        }
+        batch.mesh.instanceMatrix.needsUpdate = true;
+        batch.mesh.instanceColor!.needsUpdate = true;
+      });
+    }
+    if (night > 0 && (changed || lastLight <= 0)) {
+      lamps.mesh.count = 0;
+      litBlocks.forEach((b, i) => {
+        if (b >= 0 && damage[b] > 0.28) return;
+        const j = lamps.mesh.count++;
+        lamps.mesh.setMatrixAt(j, lamps.transforms[i]);
+        lamps.mesh.setColorAt(j, lamps.colors[i]);
+      });
+      lamps.mesh.instanceMatrix.needsUpdate = true;
+      lamps.mesh.instanceColor!.needsUpdate = true;
+    }
+    lastLight = night;
+    return changed;
+  };
 }
 function lightDistrict(scene: T.Scene) {
   const key = new T.DirectionalLight(0xffeed4, 2.2);
@@ -377,5 +506,7 @@ function lightDistrict(scene: T.Scene) {
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.normalBias = 0.006;
   key.shadow.bias = -0.0003;
-  scene.add(key, key.target, new T.HemisphereLight(0xf2fbff, 0xc0cad9, 1.66));
+  const sky = new T.HemisphereLight(0xf2fbff, 0xc0cad9, 1.66);
+  scene.add(key, key.target, sky);
+  return { key, sky };
 }

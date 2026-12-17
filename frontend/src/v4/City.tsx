@@ -20,21 +20,29 @@ function draw(
   top: boolean,
   forecast: boolean,
   off: number,
+  track: number,
 ) {
   const f = run.frames[t],
     risk = forecast ? f.prediction : f.risk;
   const a = (angle * Math.PI) / 180,
     co = Math.cos(a),
     si = Math.sin(a);
-  const depth = (x: number, y: number) => (x - 5.5) * si + (y - 3.5) * co;
+  const following = f.responders[track],
+    start = following ? base(following.node) : [5.5, 3.5],
+    end = following ? base(following.to) : start;
+  const cx = mix(start[0], end[0], progress),
+    cy = mix(start[1], end[1], progress);
+  const depth = (x: number, y: number) => (x - cx) * si + (y - cy) * co;
   const tilt = top ? 1 : 0.61,
     h = top ? 0 : 0.793;
-  const scale = Math.min(
-    930 / (12 * Math.abs(co) + 8 * Math.abs(si)),
-    540 / ((12 * Math.abs(si) + 8 * Math.abs(co)) * tilt + 1.25 * h),
-  );
+  const scale =
+    (following ? 2.5 : 1) *
+    Math.min(
+      930 / (12 * Math.abs(co) + 8 * Math.abs(si)),
+      540 / ((12 * Math.abs(si) + 8 * Math.abs(co)) * tilt + 1.25 * h),
+    );
   const p = ([x, y, z]: V) => [
-    480 + scale * ((x - 5.5) * co - (y - 3.5) * si),
+    480 + scale * ((x - cx) * co - (y - cy) * si),
     303 + scale * (depth(x, y) * tilt - z * h),
   ];
   const path = (vs: V[], fill: string, line = "", width = 1) => {
@@ -140,6 +148,19 @@ function draw(
     if (y === 3) continue;
     const n = x + 12 * y,
       v = (risk[n] + risk[n + 1] + risk[n + 12] + risk[n + 13]) / 4;
+    if (f.damage[k] === 1) {
+      box(
+        x + 0.15,
+        y + 0.15,
+        0.67,
+        0.69,
+        0.06,
+        "#a5866f",
+        "#755849",
+        "#533e38",
+      );
+      continue;
+    }
     const lot = (u: number, w: number, b: number, d: number, z: number) => {
       box(
         x + u,
@@ -171,7 +192,7 @@ function draw(
   }
   // A marker represents a persistent resident ID. Small offsets separate coincident residents.
   f.positions.forEach((n, i) => {
-    if (n < 0) return;
+    if (n < 0 || f.riding[i] >= 0) return;
     const person = run.people[i],
       to = run.frames[t + 1]?.positions[i] ?? n;
     const end = base(to < 0 ? person.node : to),
@@ -186,9 +207,26 @@ function draw(
     ctx.arc(x, y, 1.8, 0, Math.PI * 2);
     ctx.fill();
   });
+  for (const unit of [...f.responders, ...f.vehicles]) {
+    const start = base(unit.node),
+      end = base(unit.to);
+    const [x, y] = p([
+      mix(start[0], end[0], progress),
+      mix(start[1], end[1], progress),
+      0.17,
+    ]);
+    const kind = "role" in unit ? unit.role : "Crew";
+    ctx.fillStyle =
+      kind === "Crew" ? "#ffbd36" : kind === "Engine" ? "#ff482f" : "white";
+    ctx.fillRect(x - 7, y - 6, 14, 12);
+    ctx.fillStyle = kind === "Ambulance" ? "#dd3023" : "#101930";
+    ctx.textAlign = "center";
+    ctx.font = "bold 12px Arial";
+    ctx.fillText(kind === "Ambulance" ? "+" : kind[0], x, y + 4);
+  }
   sites.forEach((n, i) => {
     const [u, v] = base(n),
-      closed = off === i && t >= 5;
+      closed = (off === i && t >= 5) || f.risk[n] >= 0.84;
     const color = closed ? "#ff856e" : "#54edd0";
     box(u - 0.21, v - 0.21, 0.42, 0.42, 0.22, color, "#146b68", "#239e8b");
     const [x, y] = p([u, v, 0.22]);
@@ -216,6 +254,7 @@ export function City({
   off,
   playing,
   duration,
+  track,
 }: {
   run: Run;
   t: number;
@@ -225,6 +264,7 @@ export function City({
   off: number;
   playing: boolean;
   duration: number;
+  track: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -236,12 +276,12 @@ export function City({
       const progress = playing
         ? Math.min((performance.now() - start) / duration, 1)
         : 0;
-      draw(ctx, run, t, progress, angle, top, forecast, off);
+      draw(ctx, run, t, progress, angle, top, forecast, off, track);
       if (playing && progress < 1) id = requestAnimationFrame(render);
     }
     render();
     return () => cancelAnimationFrame(id);
-  }, [run, t, angle, top, forecast, off, playing, duration]);
+  }, [run, t, angle, top, forecast, off, playing, duration, track]);
   return (
     <canvas
       aria-label="City with animated residents, hazard intensity and road status"

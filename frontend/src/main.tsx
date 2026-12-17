@@ -12,7 +12,9 @@ import {
   type Config,
   type Incident,
 } from "./local";
-const offline = location.protocol === "file:";
+const offline =
+  location.protocol === "file:" ||
+  !!document.querySelector('meta[name="relay-static"]');
 const pos = ([x, y]: Point) => [44 + x * 62, 40 + y * 54];
 const points = (p: Point[]) => p.map(pos).join(" ");
 const names = ["Northgate", "Hillcrest", "West Park", "East Field"];
@@ -402,11 +404,11 @@ function App() {
           href="./"
           onClick={(e) => {
             e.preventDefault();
-            location.hash = "v4";
+            location.hash = "v5";
             location.reload();
           }}
         >
-          Open V4
+          Open V5
         </a>
         <small>{offline ? "OFFLINE MODEL" : "SIMULATION SERVER"}　/　V3</small>
       </header>

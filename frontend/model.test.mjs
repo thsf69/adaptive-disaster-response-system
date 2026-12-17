@@ -44,6 +44,14 @@ for (const hazard of ["Flood", "Wildfire", "Earthquake", "Compound"])
             ([u, v]) => u === Math.min(a, b) && v === Math.max(a, b),
           );
           assert.ok(k >= 0);
+          assert.ok(f.roads[k].limit > 0);
+          if (f.riding[id] >= 0) {
+            const unit = f.responders[f.riding[id]];
+            assert.ok(unit.passengers.includes(id));
+            assert.equal(unit.node, a);
+            assert.equal(unit.to, b);
+            return;
+          }
           count[k]++;
           if (p.slow && t > 0) assert.equal(run.frames[t - 1].positions[id], a);
         });
@@ -162,4 +170,138 @@ test("wildfire responds to wind and river flooding recedes", () => {
   assert.ok(west.frames[14].risk[61] > east.frames[14].risk[61]);
   const flood = simulate({ ...defaults, hazard: "Flood" }, "Reactive");
   assert.ok(flood.frames[17].risk[41] > flood.frames[30].risk[41]);
+});
+
+test("pickup, transport and admission stay synchronized even at restricted intake", () => {
+  for (const hazard of ["Flood", "Earthquake", "Wildfire", "Compound"]) {
+    const cfg = {
+      ...defaults,
+      hazard,
+      intake: 1,
+      beds: 25,
+      slow: 50,
+      ambulances: 6,
+      engines: 4,
+      outage: 0,
+      bridge: 2,
+      weather: 2,
+    };
+    const { frames, people } = simulate(cfg, "Forecast");
+    for (const [t, f] of frames.entries()) {
+      const ids = new Set();
+      let admissions = 0;
+      for (const [i, v] of f.responders.entries()) {
+        assert.ok(v.passengers.length <= 4);
+        if (v.node !== v.to)
+          assert.ok(
+            f.roads[
+              links.findIndex((l) => l.includes(v.node) && l.includes(v.to))
+            ]?.limit > 0,
+          );
+        if (t < 30) assert.equal(frames[t + 1].responders[i].node, v.to);
+        for (const id of v.passengers) {
+          assert.equal(v.role, "Ambulance");
+          assert.ok(!ids.has(id) && people[id].slow && t >= people[id].ready);
+          ids.add(id);
+          assert.equal(f.riding[id], i);
+          assert.equal(f.positions[id], v.node);
+          if (t === 30) continue;
+          if (frames[t + 1].positions[id] < 0) {
+            assert.equal(people[id].arrived, t + 1);
+            assert.ok(sites.includes(v.to));
+            admissions++;
+          } else {
+            assert.equal(frames[t + 1].riding[id], i);
+            assert.equal(frames[t + 1].positions[id], v.to);
+          }
+        }
+      }
+      assert.equal(ids.size, f.riding.filter((i) => i >= 0).length);
+      if (t === 30) continue;
+      const next = frames[t + 1];
+      assert.equal(next.assisted, f.assisted + admissions);
+      assert.equal(
+        f.sheltered + f.moving + f.queued + f.delayed + f.isolated + f.noBed,
+        cfg.population,
+      );
+      next.used.forEach((v, i) =>
+        assert.ok(v <= cfg.beds && v - f.used[i] <= cfg.intake),
+      );
+    }
+    assert.ok(frames[30].assisted > 0);
+  }
+  const disabled = simulate({ ...defaults, ambulances: 0 }, "Distance");
+  assert.equal(summary(disabled).assisted, 0);
+});
+
+test("fire suppression has a local source and starts on the following turn", () => {
+  const cfg = { ...defaults, hazard: "Wildfire" };
+  const a = simulate(cfg, "Forecast").frames,
+    b = simulate({ ...cfg, engines: 0 }, "Forecast").frames;
+  const first = a.find((f) =>
+    f.responders.some((v) => v.status === "Spraying"),
+  );
+  assert.deepEqual(first.hazards, b[first.t].hazards);
+  const j = first.responders.find((v) => v.status === "Spraying").target;
+  assert.ok(a[first.t + 1].hazards[j].fire < b[first.t + 1].hazards[j].fire);
+  for (const f of a)
+    for (const v of f.responders.filter((v) => v.status === "Spraying")) {
+      assert.ok(
+        v.node === v.to &&
+          (v.target === v.node ||
+            links.some((l) => l.includes(v.node) && l.includes(v.target))),
+      );
+    }
+});
+test("debris persists after shaking ends and can be disabled", () => {
+  const cfg = { ...defaults, hazard: "Earthquake" };
+  const a = simulate(cfg, "Reactive").frames;
+  assert.ok(a.at(-1).roads.some((r) => r.reason === "Debris"));
+  for (const f of a.slice(1)) {
+    f.damage.forEach((v, i) => assert.ok(v >= a[f.t - 1].damage[i] && v <= 1));
+    assert.equal(
+      f.roads.filter((r) => r.reason === "Debris" && !r.flow && !r.limit)
+        .length,
+      f.damage.filter((d) => d === 1).length,
+    );
+  }
+  assert.equal(
+    summary(simulate({ ...cfg, damage: 0 }, "Reactive")).collapsed,
+    0,
+  );
+});
+test("rain changes water level and street throughput on matched starts", () => {
+  const scenario = (weather) =>
+    simulate({ ...defaults, hazard: "Flood", weather }, "Distance").frames;
+  const a = scenario(0),
+    b = scenario(2);
+  assert.deepEqual(a[0].positions, b[0].positions);
+  assert.ok(b[8].risk.some((r, i) => r > a[8].risk[i]));
+  assert.ok(
+    b[10].roads.some((r, i) => r.limit && r.limit < a[10].roads[i].limit),
+  );
+  assert.equal(b[30].rainfall, 0);
+});
+test("trained dispatch is deterministic, claims distinct work and obeys closures", () => {
+  const cfg = { ...defaults, population: 1800, dispatch: 1, teams: 5 };
+  const a = simulate(cfg, "Reactive");
+  assert.deepEqual(a, simulate(cfg, "Reactive"));
+  assert.notDeepEqual(
+    a.frames.map((f) => f.vehicles),
+    simulate({ ...cfg, dispatch: 0 }, "Reactive").frames.map((f) => f.vehicles),
+  );
+  for (const f of a.frames) {
+    const jobs = f.vehicles.filter((v) => v.job >= 0).map((v) => v.job);
+    assert.equal(new Set(jobs).size, jobs.length);
+    for (const { node, to, job } of f.vehicles)
+      if (job >= 0) {
+        if (node === to)
+          assert.ok(f.roads[job].crew && links[job].includes(node));
+        else
+          assert.ok(
+            f.roads[links.findIndex((l) => l.includes(node) && l.includes(to))]
+              ?.limit > 0,
+          );
+      }
+  }
 });

@@ -9,7 +9,8 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda e: print(e))
     p.set_default_timeout(5000)
     p.goto(
-        (sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v4.1.html").resolve().as_uri()) + "#v3"
+        (sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v5.html").resolve().as_uri())
+        + "#v3"
     )
     p.wait_for_selector("svg")
 

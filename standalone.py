@@ -13,11 +13,12 @@ s = (
     + "</style>"
     + s[s.index("</head>") :]
 )
+s = s.replace("<head>", '<head><meta name="relay-static" content="true">')
 s = s.replace(
     "</body>",
     '<script type="module">'
     + next(assets.glob("*.js")).read_text().replace("</script", "<\\/script")
     + "</script></body>",
 )
-license_text=Path("frontend/THREE-LICENSE.txt").read_text()
-Path(sys.argv[1]).write_text(s+f"\n<!-- {license_text} -->")
+license_text = Path("frontend/THREE-LICENSE.txt").read_text()
+Path(sys.argv[1]).write_text(s + f"\n<!-- {license_text} -->")
