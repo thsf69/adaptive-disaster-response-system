@@ -19,7 +19,7 @@ function draw(
   progress: number,
   angle: number,
   top: boolean,
-  forecast: boolean,
+  forecast: number,
   off: number,
   track: number,
   layer: boolean,
@@ -28,7 +28,8 @@ function draw(
   focus: number,
 ) {
   const f = run.frames[t],
-    risk = forecast ? f.prediction : f.risk;
+    risk =
+      forecast === 4 ? f.projection.four : forecast ? f.prediction : f.risk;
   const a = (angle * Math.PI) / 180,
     co = Math.cos(a),
     si = Math.sin(a);
@@ -325,7 +326,7 @@ export function City({
   t: number;
   angle: number;
   top: boolean;
-  forecast: boolean;
+  forecast: number;
   off: number;
   playing: boolean;
   duration: number;
@@ -414,6 +415,7 @@ export function City({
     night,
     focus,
     map.mode,
+    map.alternative,
     map.edge,
     map.resident,
     map.plan,

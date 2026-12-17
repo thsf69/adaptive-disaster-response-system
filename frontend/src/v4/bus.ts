@@ -17,8 +17,8 @@ export function probabilities(x: number[][], w: number[]) {
     den = exp.reduce((a, b) => a + b, 0);
   return exp.map((v) => v / den);
 }
-export function selectStop(x: number[][], learn?: Rollout) {
-  const p = probabilities(x, learn?.actor ?? weights);
+export function selectStop(x: number[][], learn?: Rollout, policy = weights) {
+  const p = probabilities(x, learn?.actor ?? policy);
   if (!learn) return p.indexOf(Math.max(...p));
   let v = learn.draw(),
     chosen = 0;

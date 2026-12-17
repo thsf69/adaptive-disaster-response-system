@@ -1,3 +1,5 @@
+import { outlook, type Observation } from "./outlook.ts";
+import { teamWeights } from "./teamWeights.ts";
 import { selectStop, type Rollout } from "./bus.ts";
 import { aStar, incremental } from "./paths.ts";
 import { learned } from "./learned.ts";
@@ -9,6 +11,7 @@ export const policies = [
   "Reactive",
   "Distance",
   "Adaptive",
+  "Balanced",
 ] as const;
 export type Policy = (typeof policies)[number];
 export type Settings = {
@@ -33,6 +36,8 @@ export type Settings = {
   traffic: number;
   families: number;
   cascade: number;
+  crowd: number;
+  priority: number;
 };
 export const defaults: Settings = {
   hazard: "Compound",
@@ -56,6 +61,8 @@ export const defaults: Settings = {
   traffic: 0,
   families: 0,
   cascade: 0,
+  crowd: 0,
+  priority: 0,
 };
 export const urban: Settings = {
   ...defaults,
@@ -64,6 +71,12 @@ export const urban: Settings = {
   buses: 2,
   cascade: 1,
 };
+export const response: Settings = { ...urban, crowd: 1, busPolicy: 2 };
+export const strategies = [
+  { risk: 4.2, traffic: 0.76, intake: 0.52 },
+  { risk: 8, traffic: 0.35, intake: 0.2 },
+  { risk: 2, traffic: 1.6, intake: 1.15 },
+];
 export const nodes = Array.from({ length: 96 }, (_, i) => i);
 // X and Z are city-block coordinates shared by the renderer and model.
 export const xs = [
@@ -199,6 +212,7 @@ type Road = {
   opposed: boolean;
   reason: string;
   traffic: number;
+  hazardCost: number;
 };
 export function route(target: number, roads: Road[]) {
   const distance = nodes.map(() => Infinity),
@@ -357,6 +371,14 @@ export function simulate(
     sprays = 0;
   const prevActions: (Decision | undefined)[] = [];
   let prior: number[] | undefined;
+  let history: Observation | undefined;
+  const stress = new Uint8Array(c.population),
+    paused = new Uint8Array(c.population);
+  const balanced = policy === "Balanced",
+    joint = c.busPolicy === 2;
+  const strategy = strategies[c.priority];
+  let priorIntake = sites.map(() => 0);
+
   const fleet = Array.from({ length: c.teams }, (_, i) => sites[i % 4]);
   const frames = [];
   for (let t = 0; t <= turns; t++) {
@@ -417,6 +439,9 @@ export function simulate(
       }
     // Two-turn trend from observations only. No future states enter planning.
     const prediction = risk.map((v, i) => clamp(v + 2 * (v - prev[i])));
+    const current = { hazards, rainfall };
+    const projection = outlook(current, history ?? current, c.wind);
+    history = current;
     const blocked = new Set(
       plan.closures
         .filter((x) => x.from <= t && t < x.until)
@@ -438,6 +463,10 @@ export function simulate(
               : "";
       return {
         traffic: 0,
+        hazardCost:
+          policy === "Distance"
+            ? 0
+            : 4 * (policy === "Forecast" ? ahead : peak),
         limit: reason
           ? 0
           : Math.floor(
@@ -457,15 +486,29 @@ export function simulate(
       };
     });
     const traffic = trafficStep(cars, roads, lights, t);
-    if (policy === "Adaptive")
+    if (policy === "Adaptive" || balanced)
       for (const [k, r] of roads.entries()) {
         const [a, b] = links[k];
         const crowd = lastDemand[k] / Math.max(1, r.limit);
-        r.cost =
-          lengths[k] +
-          3.5 * Math.max(risk[a], risk[b], prediction[a], prediction[b]) +
-          Math.min(3, 1.1 * crowd) +
-          0.09 * r.traffic;
+        const peak = Math.max(risk[a], risk[b]),
+          soon = Math.max(prediction[a], prediction[b]),
+          later = Math.max(projection.four[a], projection.four[b]);
+        if (balanced) {
+          const hazard = 0.42 * peak + 0.38 * soon + 0.2 * later;
+          r.hazardCost =
+            strategy.risk * (hazard + Math.max(0, hazard - 0.49) * 1.5);
+          r.cost =
+            lengths[k] +
+            r.hazardCost +
+            strategy.traffic * (Math.min(3, crowd) + 0.1 * r.traffic);
+        } else {
+          r.hazardCost = 3.5 * Math.max(peak, soon);
+          r.cost =
+            lengths[k] +
+            r.hazardCost +
+            Math.min(3, 1.1 * crowd) +
+            0.09 * r.traffic;
+        }
       }
     const free = sites.map((i, s) =>
       risk[i] >= 0.84 || (c.outage === s && t >= 5) ? 0 : c.beds - used[s],
@@ -475,12 +518,32 @@ export function simulate(
         c.intake + (t >= plan.from && i === plan.team ? extraIntake : 0),
     );
     const slots = [...allowance];
+    const intakeCost = sites.map((_, i) =>
+      balanced
+        ? strategy.intake * Math.min(4, priorIntake[i] / allowance[i])
+        : 0,
+    );
+    const pending = sites.map(() => 0);
+
     const routes = sites.map((i, j) =>
-      policy === "Adaptive" ? routing[j](roads) : route(i, roads),
+      policy === "Adaptive" || balanced ? routing[j](roads) : route(i, roads),
     );
     const outside = people.filter((p) => p.arrived < 0);
     const positions = people.map((p) => (p.arrived < 0 ? p.node : -1));
+    const density = nodes.map(() => 0);
+    for (const p of outside) density[p.node]++;
+    for (const u of units) density[u.node] -= u.passengers.length;
     const frame = {
+      projection,
+      intakeCost,
+      // Snapshot the route trees before incremental repair on the next turn.
+      paths: routes.map((r) => r.hop.slice()),
+      goals: new Int8Array(c.population).fill(-1),
+      options: new Uint8Array(c.population),
+      pressure: new Uint8Array(c.population),
+      hesitations: 0,
+      outcome: new Uint8Array(c.population),
+
       t,
       risk,
       prediction,
@@ -501,6 +564,8 @@ export function simulate(
       responders: units.map(({ node, role, passengers, number }) => ({
         number,
         manual: false,
+        evaluated: 0,
+        need: 0,
         node,
         to: node,
         role,
@@ -568,12 +633,31 @@ export function simulate(
         !sites.includes(p.node)
       )
         pickup[p.node].push(p.id);
+    // A local pickup or an active human assignment takes precedence over
+    // empty vehicles setting out for a remote pickup in the same turn.
+    if (joint) {
+      for (const u of units)
+        if (!u.passengers.length && u.role !== "Engine") {
+          const order = plan.orders?.find(
+            (x) =>
+              x.role === u.role &&
+              x.number === u.number &&
+              x.from <= t &&
+              t < x.until,
+          );
+          if (order) claimed.add(order.node);
+          else if (
+            pickup[u.node].some((id) => u.role === "Bus" || people[id].slow)
+          )
+            claimed.add(u.node);
+        }
+    }
     for (const [i, unit] of units.entries()) {
       const car = frame.responders[i],
         n = unit.node;
       const move = (target: number) => {
         const k =
-          policy === "Adaptive"
+          policy === "Adaptive" || balanced
             ? firstStep(n, target, roads)
             : route(target, roads).hop[n];
         if (k >= 0) unit.node = car.to = other(k, n);
@@ -605,7 +689,12 @@ export function simulate(
           if (hazards[j].fire > 0.21 && !targeted.has(j)) {
             for (const m of [j, ...adjacent[j].map(([m]) => m)]) {
               if (order && m !== n) continue;
-              const score = hazards[j].fire - 0.105 * dist[m];
+              const score =
+                hazards[j].fire -
+                0.105 * dist[m] +
+                (joint
+                  ? 0.3 * projection.four[j] * Math.min(1, density[j] / 12)
+                  : 0);
               if (score > best) {
                 best = score;
                 car.target = j;
@@ -651,7 +740,38 @@ export function simulate(
               !claimed.has(j) &&
               Number.isFinite(dist[j]),
           );
-          if (bus && c.busPolicy && candidates.length) {
+          car.evaluated = candidates.length;
+          if (joint && candidates.length) {
+            const rows = candidates.map((j) => {
+              const group = eligible(j),
+                load = Math.min(seats, group.length) / seats,
+                d = Math.min(1, dist[j] / 10);
+              const slow =
+                group.filter((id) => people[id].slow).length / group.length;
+              const access = Math.min(
+                ...destinations.map((s) => routes[s].distance[j]),
+              );
+              return [
+                load,
+                1 / (1 + dist[j]),
+                risk[j],
+                d,
+                load / (1 + dist[j]),
+                Math.min(1, access / 12),
+                slow,
+                projection.four[j],
+                Math.min(
+                  1,
+                  group.reduce((sum, id) => sum + people[id].wait, 0) /
+                    (3 * group.length),
+                ),
+                bus ? load : 0,
+                bus ? 0 : risk[j],
+                bus ? 0 : d,
+              ];
+            });
+            car.target = candidates[selectStop(rows, learn, teamWeights)];
+          } else if (bus && c.busPolicy && candidates.length) {
             const rows = candidates.map((j) => {
               const count = Math.min(18, pickup[j].length) / 18;
               const access = Math.min(
@@ -681,6 +801,7 @@ export function simulate(
               }
             }
           if (car.target >= 0) {
+            car.need = eligible(car.target).length;
             claimed.add(car.target);
             move(car.target);
             car.status = "To pickup";
@@ -729,6 +850,7 @@ export function simulate(
         frame.intakeQueue += unit.passengers.length;
         frame.queued += unit.passengers.length;
         waits += unit.passengers.length;
+        pending[dest] += unit.passengers.length;
       } else frame.moving += unit.passengers.length;
     }
     for (const p of outside) {
@@ -736,8 +858,38 @@ export function simulate(
         continue;
       const group = p.partner < 0 ? [p] : [p, people[p.partner]],
         count = group.length;
+      // Pressure is a synthetic behavior score shared within the household.
+      const pressure = c.crowd
+        ? Math.round(
+            100 *
+              clamp(
+                (0.4 * stress[p.id]) / 100 +
+                  0.34 * risk[p.node] +
+                  0.22 * Math.min(1, density[p.node] / 28) +
+                  0.16 * Math.min(1, p.wait / 3),
+              ),
+          )
+        : 0;
+      for (const q of group) frame.pressure[q.id] = stress[q.id] = pressure;
       if (p.next > t) {
         frame.delayed += count;
+        continue;
+      }
+      // One possible pause per household. Independent of iteration order.
+      const draw =
+        (Math.imul(2654435761, p.id + 19 * t + 31 * c.seed) >>> 0) / 4294967296;
+      if (
+        c.crowd &&
+        !paused[p.id] &&
+        pressure >= 45 &&
+        draw < ((pressure - 40) * c.crowd) / 180
+      ) {
+        for (const q of group) {
+          paused[q.id] = 1;
+          frame.outcome[q.id] = 1;
+        }
+        frame.delayed += count;
+        frame.hesitations += count;
         continue;
       }
       const choices = sites
@@ -748,11 +900,19 @@ export function simulate(
             risk[sites[j]] < 0.84 &&
             !(c.outage === j && t >= 5),
         );
-      const dest = choices
-        .filter((j) => free[j] >= count)
-        .sort(
-          (a, b) => routes[a].distance[p.node] - routes[b].distance[p.node],
-        )[0];
+      const availableSites = choices.filter((j) => free[j] >= count);
+      const dest = availableSites.sort(
+        (a, b) =>
+          routes[a].distance[p.node] +
+          intakeCost[a] -
+          (routes[b].distance[p.node] + intakeCost[b]),
+      )[0];
+      const mask = availableSites.reduce((m, j) => m | (1 << j), 0);
+      for (const q of group) {
+        frame.options[q.id] = mask;
+        frame.goals[q.id] = dest ?? -1;
+        frame.outcome[q.id] = dest !== undefined ? 4 : choices.length ? 2 : 3;
+      }
       if (dest === undefined) {
         if (choices.length) frame.noBed += count;
         else frame.isolated += count;
@@ -851,7 +1011,11 @@ export function simulate(
         entering = k < 0 || links[k].includes(sites[dest]);
       const held = entering && slots[dest] < size;
       if (held || (k >= 0 && roads[k].flow + size > roads[k].limit)) {
-        group.forEach((p) => p.wait++);
+        group.forEach((p) => {
+          p.wait++;
+          frame.outcome[p.id] = held ? 5 : 6;
+        });
+        if (held) pending[dest] += size;
         waits += size;
         frame.queued += size;
         if (held) frame.intakeQueue += size;
@@ -874,10 +1038,17 @@ export function simulate(
         }
       }
     }
+    priorIntake = pending;
     if (learn)
-      learn.steps.at(-1)!.reward =
-        (busSafe - frame.busSafe) / Math.max(1, c.buses) / 10 -
-        0.001 * frame.atRisk;
+      learn.steps.at(-1)!.reward = joint
+        ? (busSafe - frame.busSafe + 2 * (assisted - frame.assisted)) /
+            Math.max(1, c.buses + c.ambulances) /
+            5 +
+          0.002 * (used.reduce((s, v) => s + v, 0) - frame.sheltered) -
+          0.002 * frame.atRisk -
+          0.0005 * frame.queued
+        : (busSafe - frame.busSafe) / Math.max(1, c.buses) / 10 -
+          0.001 * frame.atRisk;
     lastDemand = roads.map((r) => r.demand);
     if (trainer)
       for (const [i, car] of frame.vehicles.entries()) {

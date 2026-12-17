@@ -15,7 +15,7 @@ type Props = MapState & {
   t: number;
   angle: number;
   top: boolean;
-  forecast: boolean;
+  forecast: number;
   off: number;
   playing: boolean;
   duration: number;
@@ -344,16 +344,21 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       }
     });
     f.hazards.forEach((h, i) => {
-      const height = forecast
-        ? Math.max(
-            0,
-            Math.min(
-              1,
-              h.water +
-                2 * (h.water - run.frames[Math.max(0, t - 1)].hazards[i].water),
-            ),
-          )
-        : h.water;
+      const height =
+        forecast === 4
+          ? f.projection.water[i]
+          : forecast
+            ? Math.max(
+                0,
+                Math.min(
+                  1,
+                  h.water +
+                    2 *
+                      (h.water -
+                        run.frames[Math.max(0, t - 1)].hazards[i].water),
+                ),
+              )
+            : h.water;
       vertices.setY(i, 0.022 + 0.059 * height);
       rgba.setXYZW(
         i,
@@ -367,9 +372,18 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     f.hazards.forEach((h, i) => {
       const x = xOf(i),
         z = zOf(i),
-        v = forecast ? f.prediction[i] : f.risk[i];
+        v =
+          forecast === 4
+            ? f.projection.four[i]
+            : forecast
+              ? f.prediction[i]
+              : f.risk[i];
       if (v < 0.16) return;
-      const flood = h.water >= h.quake && h.water >= h.fire;
+      const fireRisk = forecast === 4 ? f.projection.fire[i] : h.fire;
+      const flood =
+        forecast === 4
+          ? f.projection.water[i] >= v
+          : h.water >= h.quake && h.water >= h.fire;
       if (flood) {
         for (let j = 0; j < 3; j++)
           put(
@@ -382,7 +396,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
             0.015,
             "#c0fcff",
           );
-      } else if (h.fire > 0) {
+      } else if (forecast === 4 ? fireRisk >= v : fireRisk > 0) {
         for (let j = 0; j < 4; j++) {
           const u = x + 0.17 * Math.cos(i + 2 * j),
             w = z + 0.17 * Math.sin(i + 2 * j);

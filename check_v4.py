@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.set_default_timeout(25000)
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v7.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v8.html").resolve().as_uri()
     )
     p.wait_for_selector("canvas")
     basic = p.locator(".fallback").count()
@@ -30,6 +30,25 @@ with sync_playwright() as pw:
     def field(label):
         return p.get_by_label(label, exact=True)
 
+    expect(field("Routing policy")).to_have_value("4")
+    click("Decisions")
+    expect(p.locator(".why8")).to_contain_text("Why Site B?")
+    expect(p.locator(".mapInk polyline")).to_have_count(4)
+    click("Compare Site C")
+    expect(p.locator(".why8 p").first).to_contain_text("than Site C")
+    click("Show four-turn risk")
+    expect(p.locator(".mapBadge7")).to_contain_text("Forecast +4")
+    click("Next")
+    expect(p.locator(".brain8")).to_contain_text("T5")
+    click("Previous")
+    click("Show current risk")
+    field("Routing objective").select_option("1")
+    expect(field("Routing objective")).to_have_value("1")
+    field("Routing objective").select_option("0")
+    p.set_viewport_size({"width": 390, "height": 840})
+    assert p.evaluate("document.body.scrollWidth") <= 390
+    p.set_viewport_size({"width": 1440, "height": 1080})
+    click("City view")
     click("Export")
     with p.expect_download() as dl:
         click("Study report")
@@ -39,10 +58,10 @@ with sync_playwright() as pw:
         and "By ambulance" in report
         and "By bus" in report
     )
-    assert report.count("<polyline") == 4
+    assert report.count("<polyline") == 5
     with p.expect_download() as dl:
         click("Results CSV")
-    assert len(list(csv.DictReader(dl.value.path().read_text().splitlines()))) == 4
+    assert len(list(csv.DictReader(dl.value.path().read_text().splitlines()))) == 5
     click("Close dialog")
     if os.getenv("SHOT"):
         p.screenshot(path=os.environ["SHOT"], full_page=True)
@@ -84,18 +103,18 @@ with sync_playwright() as pw:
     click("Experiments")
     click("Run 10 seeds")
     with p.expect_download() as dl:
-        click("Download 40 runs · CSV")
+        click("Download 50 runs · CSV")
     rows = list(csv.DictReader(dl.value.path().read_text().splitlines()))
     assert (
-        len(rows) == 40
+        len(rows) == 50
         and len({r["seed"] for r in rows}) == 10
-        and len({r["policy"] for r in rows}) == 4
+        and len({r["policy"] for r in rows}) == 5
     )
     print(p.locator("table").last.inner_text(), flush=True)
     expect(p.locator(".difference7 > div")).to_have_count(10)
-    expect(p.locator(".pairedStats7")).to_contain_text("10 of 10 seeds")
+    expect(p.locator(".pairedStats7")).to_contain_text("8 of 10 seeds")
     field("Comparison measure").select_option("exposure")
-    expect(p.locator(".pairedStats7")).to_contain_text("0 of 10 seeds")
+    expect(p.locator(".pairedStats7")).to_contain_text("7 of 10 seeds")
     p.set_viewport_size({"width": 390, "height": 844})
     assert p.evaluate("document.body.scrollWidth") <= 390
     click("Replay Adaptive")
@@ -106,14 +125,14 @@ with sync_playwright() as pw:
     field("Scenario").select_option("Earthquake")
     assert p.locator("table").count() == 1
     click("Settings")
-    assert p.locator(".controls select").count() == 21
+    assert p.locator(".controls select").count() == 23
     for label, value in [
         ("Halt from T5", "0"),
         ("Bridge closure", "5"),
         ("Fire spread", "-1"),
         ("Weather", "2"),
         ("Crew dispatch", "1"),
-        ("Bus dispatch", "1"),
+        ("Rescue dispatch", "1"),
     ]:
         field(label).select_option(value)
     click("Done")

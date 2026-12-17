@@ -1,4 +1,4 @@
-"""Portable V7 replay inputs. Use only on a private development server."""
+"""Portable V7 and V8 replay inputs. Use only on a private development server."""
 
 import os
 from typing import Literal
@@ -35,7 +35,9 @@ class Config(Strict):
     traffic: Literal[0, 24, 48, 72]
     families: Literal[0, 15, 30, 50]
     cascade: Literal[0, 1]
-    busPolicy: Literal[0, 1]
+    busPolicy: Literal[0, 1, 2]
+    priority: Literal[0, 1, 2] = 0
+    crowd: Literal[0, 1, 2] = 0
 
 
 class Interval(Strict):
@@ -61,14 +63,23 @@ class Plan(Strict):
 
 
 class Study(Strict):
-    version: Literal[7]
+    version: Literal[7, 8]
     turn: int = Field(ge=0, le=30)
-    policy: Literal["Forecast", "Reactive", "Distance", "Adaptive"]
+    policy: Literal["Forecast", "Reactive", "Distance", "Adaptive", "Balanced"]
     cfg: Config
     plan: Plan
 
     @model_validator(mode="after")
     def validate_schedule(self):
+        new_settings = {"priority", "crowd"}
+        if self.version == 7 and (
+            self.cfg.busPolicy == 2
+            or self.policy == "Balanced"
+            or new_settings.intersection(self.cfg.model_fields_set)
+        ):
+            raise ValueError("Use V8 for advanced settings")
+        if self.version == 8 and not new_settings.issubset(self.cfg.model_fields_set):
+            raise ValueError("Missing routing or behavior settings")
         counts = {
             "Ambulance": self.cfg.ambulances,
             "Engine": self.cfg.engines,
@@ -101,7 +112,7 @@ def execute(study=None):
                 "CREATE TABLE IF NOT EXISTS relay_studies(id bigserial PRIMARY KEY, saved_at timestamptz DEFAULT now(), study jsonb NOT NULL)"
             )
             if study:
-                data = Jsonb(study.model_dump(by_alias=True))
+                data = Jsonb(study.model_dump(by_alias=True, exclude_unset=True))
                 return {
                     "id": db.execute(
                         "INSERT INTO relay_studies(study) VALUES (%s) RETURNING id",

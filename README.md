@@ -4,38 +4,85 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
-## Relay V7 · Port Meridian
+## Relay V8 · Port Meridian
 
 Port Meridian has 96 junctions, 163 street segments, three river bridges and four shelters. A 30-turn replay runs in the browser. FastAPI can add PostgreSQL storage and the older V3 Mesa lab. There are no live feeds or real street locations.
+
+### Explore a route
+
+Open **Simulation → Decisions**. In the default run at turn 4, resident #642 and their partner are at J31. The assigned path to Site B is solid teal. A dashed gold line shows an alternative. Pick Site C to compare it, expand **Score breakdown**, then advance one turn. Each explanation uses that household’s actual bed availability, route costs and decision at the displayed turn. The path shows the plan for this turn. Subsequent turns can change the assignment. **Districts** shows the journey that actually occurred.
+
+Use **Routing objective** to try **Balanced**, **Lower exposure** or **Fewer queues**. Changing an objective switches to Balanced routing and reruns the whole scenario. The priority changes penalties, with no guarantee that the chosen outcome improves. The risk buttons show current intensity or its projected value two or four turns ahead. Use **Find a route** if the selected resident is already sheltered or has no walking assignment. [relay-v8.json](examples/relay-v8.json) restores this example.
 
 ### First study
 
 1. Open **Simulation** and press **Run**. The studio opens at turn 4 with 1,200 residents, 48 civilian vehicles and two buses. Pause at the aftershock on turn 7. Click an incident to revisit it or pick a shelter to inspect its approaches.
 2. Choose **Fleet**, select a blue bus and use **Ride** to follow it. Click the tracking label to return. Choose a junction and duration to give a manual order. Passengers finish their trip first. A blocked unit waits and an expired order releases the unit. An order cannot guarantee arrival.
 3. Open **Road plan** to close a segment or compare intake team placements. **Districts** traces any resident from home to their last observed location. To try a ready-made plan, use **Export → Load plan** with [urban-response.json](examples/urban-response.json).
-4. Open **Experiments → Run 10 seeds**. Compare the four routing policies on identical initial populations. Choose two policies and a measure to see each matched difference. Select a policy under the arrival curve to return to its replay for the selected starting seed.
-5. Use **Saved runs → Save snapshot** to preserve the inputs locally. **Export** also offers portable JSON, a CSV of four summaries and a printable HTML study report. The report covers one seed. The experiment panel exports every run in its batch.
+4. Open **Experiments → Run 10 seeds**. Compare the five routing policies on identical initial populations. Choose two policies and a measure to see each matched difference. Select a policy under the arrival curve to return to its replay for the selected starting seed.
+5. Use **Saved runs → Save snapshot** to preserve the inputs locally. **Export** also offers portable JSON, a CSV of five summaries and a printable HTML study report. The report covers one seed. The experiment panel exports every run in its batch.
 
-**Settings** holds 21 controls. The urban preset includes traffic, pairing, buses and cascading damage. **Classic V6** turns these additions off. Presets update the scenario while retaining compatible plan edits. **Reset** clears the plan and restores the urban scenario at turn zero. Use the timeline or the left and right arrow keys to step, space to play or pause, and Escape to close the active overlay. Keyboard shortcuts leave focused controls alone.
+**Settings** holds 23 controls. The V8 preset selects Balanced routing, Team MAPPO and moderate crowd response. Urban V7 restores Forecast with demand dispatch and disables crowd response. **Classic V6** turns these additions off. Presets update the scenario while retaining compatible plan edits. **Reset** clears the plan and restores the V8 scenario at turn zero. Use the timeline or the left and right arrow keys to step, space to play or pause, and Escape to close the active overlay. Keyboard shortcuts leave focused controls alone.
 
-With WebGL2, the map supports pan, zoom, overhead view, rotation, expansion, drone view and vehicle cameras. **Layers** controls walking markers and pedestrian flow, crowd density, two-turn forecast and lighting. The simpler canvas map retains playback, rotation, junction inspection, vehicle tracking and planning. Lighting changes presentation only.
+With WebGL2, the map supports pan, zoom, overhead view, rotation, expansion, drone view and vehicle cameras. **Layers** controls walking markers and pedestrian flow, crowd density, two- and four-turn forecasts and lighting. The simpler canvas map retains playback, rotation, junction inspection, vehicle tracking and planning. Lighting changes presentation only.
 
 ### Matched routing experiments
 
 Each batch runs 5, 10, 30 or 50 consecutive seeds, starting at the selected seed. Each policy sees the same initial population and hazards per seed. Later fire intensity can differ with engine movement. The table gives sample means and standard deviations. T90 is the first turn at which 90% are sheltered. Unreached milestones are blank in the CSV.
 
-These means use the default urban compound scenario, seeds 42–51, 340 beds and 36 intake slots per site, showers, block damage, four ambulances, two engines and three greedy crews. All four policies reached 90% in every run.
+These means use the V8 compound scenario with 1,200 residents, seeds 42–51, 340 beds and 36 intake slots per site, showers, block damage, four ambulances, two buses, two engines and three greedy crews. All policies reached 90% in every run.
 
 | Policy | Sheltered | Exposure | Queue turns | Slower residents sheltered | Admitted by bus |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Forecast | 1141.1 | 687.7 | 1642.4 | 274.9 | 115.9 |
-| Reactive | 1140.0 | 680.6 | 1578.6 | 273.8 | 116.8 |
-| Distance | 1121.0 | 1029.1 | 1937.7 | 267.7 | 82.4 |
-| Adaptive | 1139.5 | 711.6 | 1413.9 | 274.1 | 110.9 |
+| Forecast | 1138.8 | 694.4 | 1680.1 | 275.4 | 111.1 |
+| Reactive | 1143.0 | 689.5 | 1604.6 | 276.2 | 113.4 |
+| Distance | 1119.6 | 1049.2 | 1883.2 | 267.7 | 81.0 |
+| Adaptive | 1140.2 | 712.9 | 1444.0 | 274.6 | 104.0 |
+| Balanced | 1143.5 | 688.2 | 1545.7 | 274.0 | 108.7 |
 
-Adaptive reduced waiting on all ten seeds relative to Forecast, averaging 228.5 fewer person-turns in queues. It also increased exposure on every seed by an average of 23.9 person-turns. The mean difference in admissions was −1.6. The paired 95% bootstrap interval for that difference spanned −6.4 to +2.6. Forecast remains the default. This small synthetic sample cannot establish a general winner.
+Balanced averaged 4.7 more admissions and 134.4 fewer queue turns than Forecast. Mean exposure fell by 6.2 person-turns, with a paired bootstrap interval of −16.3 to +3.7. Among slower walkers, mean admissions fell by 1.4. Adaptive minimized queue time in this batch. To reproduce, run `node benchmark.mjs` in `frontend`. Add `--csv` to export all 50 outcomes or `--v7` to restore the earlier inputs.
 
-The comparison matches each candidate with the baseline on seed and resamples those differences 2,000 times with replacement. It reports the 2.5th and 97.5th percentile estimates for the mean. Intervals capture variation across sampled populations and traffic, with the same model assumptions. Run `node benchmark.mjs` in `frontend` to reproduce the default table, or `node benchmark.mjs --csv` for individual outcomes.
+The comparison matches each candidate with the baseline on seed and resamples those differences 2,000 times with replacement. It reports the 2.5th and 97.5th percentile estimates for the mean. Intervals capture variation across sampled populations and traffic, with the same model assumptions.
+
+### Generalization check
+
+Run `node evaluate.mjs` to compare Balanced with Forecast across 48 additional synthetic cases, seeds 24000–24047. Twelve cases per hazard vary population, intake, weather, severity and wind with one engine. Each value below is the mean paired difference, Balanced minus Forecast. Lower exposure and queue counts are preferable. Trends differ by hazard.
+
+| Hazard | Sheltered | Queue turns | Exposure | Slower residents sheltered |
+| --- | ---: | ---: | ---: | ---: |
+| Flood | −1.92 | −272.42 | +24.50 | −0.25 |
+| Wildfire | −1.42 | −49.00 | −20.50 | −2.00 |
+| Earthquake | −0.33 | −77.50 | −6.42 | +0.25 |
+| Compound | +12.75 | −360.33 | +31.67 | +6.83 |
+| All | +2.27 | −189.81 | +7.31 | +1.21 |
+
+The increase in overall exposure is an important tradeoff. Synthetic outcomes are specific to these settings and cannot establish real emergency performance.
+
+### V8 decision model
+
+**Routing.** The current cost of an open street is length plus hazard and traffic penalties. Let H be the weighted mean of peak endpoint intensities now, at +2 and at +4 with weights 0.42, 0.38 and 0.20. The hazard term is `riskWeight × (H + 1.5 × max(0, H − 0.49))`. The traffic term is `trafficWeight × (min(3, prior demand / remaining capacity) + 0.1 × vehicle slots)`. Each destination also receives an intake penalty of `intakeWeight × min(4, prior intake queue / current allowance)`. The planner keeps one reverse shortest-path tree per shelter, tests reachability and reserves beds for the whole group. Scores use model units. The route display stores the actual decision and reconstructs its options from a snapshot taken before the next repair.
+
+| Priority | Risk weight | Traffic weight | Intake weight |
+| --- | ---: | ---: | ---: |
+| Balanced | 4.2 | 0.76 | 0.52 |
+| Lower exposure | 8 | 0.35 | 0.2 |
+| Fewer queues | 2 | 1.6 | 1.15 |
+
+**Crowd behavior.** A household’s pressure index combines 40% of its previous score with local intensity, walking density and accumulated waiting. The resulting score is capped at 100. At 45 or above, a seeded decision can add one hesitation turn, once per household. High response doubles the moderate pause probability. This is a stylized behavior rule. It is not a psychological measurement. Paired residents still move and gain admission together.
+
+**Predictive spread.** In `frontend`, run `node train-forecast.mjs` to regenerate the ridge models and `node train-forecast.mjs --evaluate` to measure them. Training used 243 scenarios with 629,856 junction observations. An additional 81 scenarios informed model selection. At each junction, 40 features describe two recent observations, neighbor intensities, wind and rain. The fit corrects extrapolation errors for water, heat and shaking at +2 and +4. Training targets use future frames. Replay only reads current and previous observations. No forecast overrides a current closure.
+
+The simpler two-turn trend remains in use because mean absolute error was 0.03496 versus 0.03497 for the learned model. At four turns the learned model scored 0.06403 versus 0.06906 for the trend. In the separate 48-case evaluation, four-turn mean absolute error was 0.06200 versus 0.06753. The model performed better for compound and earthquake cases and worse for flood and wildfire. This local model cannot anticipate all new ignitions or shocks.
+
+**Team MAPPO.** The V8 dispatcher trains a shared policy for ambulance and bus pickup selection. It reserves local pickups and manual destinations before assigning empty units, then masks other claimed pickups. Candidate features include load, travel cost, risk, predicted risk, wait, shelter access and role. Engines use a separate rule combining fire, travel, pedestrian density and projected risk. Manual orders and passengers already onboard take precedence.
+
+Run `node train-buses.mjs --team` to regenerate the weights and `node train-buses.mjs --team --evaluate` for the following comparison. Training uses 480 episodes, seeds 17000–17479, with a shared linear actor and centralized critic. The initial scores favor demand, urgency and proximity. The joint reward weights ambulance admissions twice as heavily as bus admissions, scales them by fleet size and adds terms for all admissions, exposure and waiting. Training uses the PPO settings described under the original bus policy. The 48 evaluation cases use seeds 19000–19047. Rows include the entire dispatch mode, so changes cannot be attributed solely to the learned weights.
+
+| Dispatch mode | By bus | Sheltered | Exposure | Queue turns | By ambulance |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Demand | 154.46 | 1004.48 | 617.96 | 2862.25 | 89.02 |
+| Bus MAPPO | 137.65 | 1004.21 | 616.15 | 2881.90 | 88.90 |
+| Team MAPPO | 150.81 | 1007.81 | 613.33 | 2867.21 | 88.98 |
 
 ### Classic V6 planning study
 
@@ -51,7 +98,7 @@ Open **Road plan**, select **Load stress test**, then choose **Compare 5 placeme
 
 Site A sheltered 19.4 more people on average than no team and added 10.2 exposure person-turns. Site B had the lowest mean exposure by a small margin. Site C had the shortest overall queues. These are descriptive results for this example. Five seeds do not establish statistical significance.
 
-The placement tool directly simulates all five choices. Select **Most sheltered** or **Least exposure**. Ties use the other metric, then fewer queue turns, then no team followed by sites A–D. The team adds 12 admission slots per turn at one location from its selected start turn. It adds no beds and cannot override a halt or hazard closure. Apply a choice to all four routing policies or download the 25 individual rows. The comparison uses the selected routing policy and keeps scheduled closures and fleet orders fixed. Switching the scenario, start, policy or closures invalidates the ranking.
+The placement tool directly simulates all five choices. Select **Most sheltered** or **Least exposure**. Ties use the other metric, then fewer queue turns, then no team followed by sites A–D. The team adds 12 admission slots per turn at one location from its selected start turn. It adds no beds and cannot override a halt or hazard closure. Apply a choice to all five routing policies or download the 25 individual rows. The comparison uses the selected routing policy and keeps scheduled closures and fleet orders fixed. Switching the scenario, start, policy or closures invalidates the ranking.
 
 **Plan impact** uses just the selected population seed and policy. It compares the whole plan, including dispatch orders, to the same scenario with no scheduled closures, manual orders or extra team. It retains the original bridge, hazard and outage settings. This baseline answers a different question from the placement comparison.
 
@@ -60,16 +107,16 @@ The placement tool directly simulates all five choices. Select **Most sheltered*
 - Pick any street on the map or use the road list. The selected turn is the start. Close it for 1, 3, 5 or 10 turns or until the simulation ends. A scheduled closure blocks pedestrians and all responder travel in both directions. Existing hazards, bridge closures or debris can keep it closed after expiry. Use the schedule to revisit or remove an edit. Changes recompute the complete replay deterministically.
 - The interface displays inclusive turn ranges. Internally each interval includes `from` and excludes `until`. Movement takes place at turns 0–29. A maximum of 24 scheduled closures is supported. Overlapping intervals on a single road are rejected. Adjacent intervals are allowed.
 - **Districts** groups residents by their starting junction in six groups of four columns by four rows. Counts stay with the home district throughout travel. Risk is measured at current locations. Click a district for the highest-risk resident still outside, if any. Pick a resident by ID or click a step to jump to that turn. The route is a trace of simulated movements through admission or turn 30. The dashed section shows subsequent steps in this replay and is never used by the controller.
-- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. Both V6 and V7 files up to 64 KiB are accepted. The V6 reader restores classic settings. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
+- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V6, V7 and V8 files up to 64 KiB are accepted. The V6 and V7 readers restore legacy settings. V8 reads the previous browser archive until the first V8 save, keeping the V7 copy intact. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
 - Browser storage holds up to 25 snapshots for the current origin. Restore recomputes all frames with the installed simulator. Local storage availability for a standalone file varies by browser. Use JSON for long-term storage.
-- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
+- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 and V8 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
 
 ### Model assumptions
 
 - **Households** sample residents at each home junction. The pairing percentage controls eligibility. An unmatched resident travels alone. Pairs wait for both people to be ready and move at the slower pace. Reservations, crossings and admissions require room for both. Pairs walk throughout this version.
 - **Civilian traffic** consists of independent cars and motorcycles circulating between shelter junctions. They carry no members of the evacuation population. At most one vehicle enters a destination junction or uses an undirected link during a turn. Twelve signals alternate movement axes. A signal outage applies a deterministic stop-and-yield rule. A moving car removes up to three pedestrian slots and a motorcycle removes one after weather and before opposing flow. Vehicle waits count cumulative stationary vehicle-turns.
 - **Cascading effects** use local shaking to disable signals for four turns after a qualifying shock and trigger delayed secondary fires at up to three locations. Suppression, water, wind and rain affect heat. These are illustrative rules.
-- **Buses** collect up to 18 ready, unpaired residents at a pickup junction. The default dispatcher considers demand, risk and travel cost. Ambulances take slower unpaired residents. Both share bed and admission constraints. Passengers waiting onboard remain outside and exposed until admission.
+- **Buses** collect up to 18 ready, unpaired residents at a pickup junction. The Demand dispatcher considers demand, risk and travel cost. Ambulances take slower unpaired residents. Both share bed and admission constraints. Passengers waiting onboard remain outside and exposed until admission.
 - **Adaptive routing** repairs reverse shortest paths to each shelter using Lifelong Planning A* with a zero heuristic. Each cost combines street length, 3.5 times the larger of current and predicted endpoint risks, a congestion penalty capped at 3 from prior demand relative to remaining capacity, and 0.09 per slot taken by civilian traffic. A* with a straight-line lower bound routes empty response vehicles to targets. Positive costs and closures are tested against Dijkstra. Shortest paths do not guarantee a globally optimal evacuation.
 
 - Each resident has a persistent ID, a seeded starting junction, a departure turn from 0 to 3, a mobility class and a queue history. Homes are more concentrated in the west and south. Slower walkers rest for one turn after a move. Their proportion is a sampling probability. Figures can overlap in a crowd.
@@ -101,7 +148,7 @@ The learned crews used more extra crossing slots and reduced waiting on average.
 
 ### Experimental bus policy
 
-Use **Settings → Bus dispatch → MAPPO** to try a shared multi-agent PPO policy for pickup selection. A linear actor scores reachable, unclaimed pickup locations from demand, distance, risk, shelter access and the share of slower residents. A central linear critic observes city conditions during training. Replays choose the largest score deterministically. Orders, boarding, passenger delivery and closures still follow the same rules.
+Use **Settings → Rescue dispatch → Bus MAPPO** to try a shared multi-agent PPO policy for pickup selection. A linear actor scores reachable, unclaimed pickup locations from demand, distance, risk, shelter access and the share of slower residents. A central linear critic observes city conditions during training. Replays choose the largest score deterministically. Orders, boarding, passenger delivery and closures still follow the same rules.
 
 Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn rewards bus admissions divided by ten times the fleet size and subtracts 0.001 per exposed resident. The trainer uses generalized advantage estimation, discount 0.94, lambda 0.93, six updates per batch and a clipped ratio from 0.8 to 1.2. Evaluation uses 48 separate seeds, 9000–9047, with fixed scenario combinations across all four hazards.
 
@@ -110,9 +157,9 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 | Demand | 152.67 | 1005.90 | 714.42 | 3061.33 |
 | MAPPO | 135.50 | 1004.50 | 700.29 | 3060.94 |
 
-The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand remains the default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
+The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V7
+### Build and test V8
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -124,7 +171,7 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v7.html
+python standalone.py Relay-v8.html
 ```
 
 The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the two PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
@@ -141,7 +188,7 @@ These check urban workflows, planning and V3 parity respectively. Set `CHROMIUM`
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V7 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V8 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -199,6 +246,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v7.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v8.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

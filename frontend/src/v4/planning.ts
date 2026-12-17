@@ -184,21 +184,25 @@ export const options = {
   traffic: [0, 24, 48, 72],
   families: [0, 15, 30, 50],
   cascade: [0, 1],
-  busPolicy: [0, 1],
+  busPolicy: [0, 1, 2],
+  priority: [0, 1, 2],
+  crowd: [0, 1, 2],
 } satisfies Record<keyof Settings, (string | number)[]>;
 export const settingsKeys = Object.keys(options) as (keyof Settings)[];
 export function parseStudy(text: string) {
   const fail = (): never => {
-    throw new Error("Choose a valid Relay V6 or V7 plan.");
+    throw new Error("Choose a valid Relay V6, V7 or V8 plan.");
   };
   const ok = (x: number, range: number) =>
     Number.isInteger(x) && x >= 0 && x < range;
   if (text.length > 65536) fail();
   const obj = JSON.parse(text);
   if (
-    ![6, 7].includes(obj?.version) ||
+    ![6, 7, 8].includes(obj?.version) ||
     !obj.cfg ||
     !obj.plan ||
+    (obj.version < 8 &&
+      (obj.policy === "Balanced" || obj.cfg.busPolicy === 2)) ||
     !policies.includes(obj.policy) ||
     !ok(obj.turn, turns + 1)
   )
@@ -206,8 +210,9 @@ export function parseStudy(text: string) {
   const cfg = {} as Settings;
   for (const k of settingsKeys) {
     const v =
-      obj.version === 6 &&
-      ["buses", "traffic", "families", "cascade", "busPolicy"].includes(k)
+      (obj.version < 8 && ["crowd", "priority"].includes(k)) ||
+      (obj.version === 6 &&
+        ["buses", "traffic", "families", "cascade", "busPolicy"].includes(k))
         ? defaults[k]
         : obj.cfg[k];
     if (!options[k].some((n) => n === v)) fail();

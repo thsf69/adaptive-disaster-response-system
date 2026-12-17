@@ -65,14 +65,15 @@ for (const [i, policy] of policies.entries())
     () => {
       const c = {
         ...urban,
-        hazard: ["Flood", "Earthquake", "Compound", "Wildfire"][i],
+        hazard: ["Flood", "Earthquake", "Compound", "Wildfire", "Compound"][i],
         population: 1800,
         buses: 4,
         traffic: 72,
         intake: 12,
         outage: 1,
         families: 50,
-        busPolicy: i % 2,
+        busPolicy: i === 4 ? 2 : i % 2,
+        crowd: i === 4 ? 2 : 0,
         dispatch: i % 2,
         beds: 220,
       };

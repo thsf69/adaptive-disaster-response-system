@@ -4,15 +4,17 @@ import { parseStudy } from "./planning";
 import { StudyFile } from "./Studio";
 export type Study = ReturnType<typeof parseStudy>;
 type Entry = { id: number; date: string; study: Study };
-export const payload = (s: Study) => ({ version: 7, ...s });
-const key = "relay:replays:v7";
+export const payload = (s: Study) => ({ version: 8, ...s });
+const key = "relay:replays:v8";
 const hosted =
   location.protocol === "file:" ||
   !!document.querySelector('meta[name="relay-static"]');
 function validated(data: Entry[]) {
   return data.map((e) => ({
     ...e,
-    study: parseStudy(JSON.stringify(payload(e.study))),
+    study: parseStudy(
+      JSON.stringify({ version: "crowd" in e.study.cfg ? 8 : 7, ...e.study }),
+    ),
   }));
 }
 export function ArchiveView({
@@ -33,7 +35,15 @@ export function ArchiveView({
   }
   useEffect(() => {
     try {
-      set(validated(JSON.parse(localStorage.getItem(key) ?? "[]")));
+      set(
+        validated(
+          JSON.parse(
+            localStorage.getItem(key) ??
+              localStorage.getItem("relay:replays:v7") ??
+              "[]",
+          ),
+        ),
+      );
     } catch {
       tell(
         "Browser storage unavailable or invalid. You can still export a plan.",

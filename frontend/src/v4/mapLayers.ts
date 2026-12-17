@@ -1,8 +1,11 @@
+import { optionsAt } from "./decision";
 import { links, type Run, type Plan } from "./model";
 import { active, type District, residentPath, districtOf } from "./planning";
-export type ViewMode = "City" | "Plan" | "Districts";
+export type ViewMode = "City" | "Plan" | "Districts" | "Decision";
 export type MapState = {
   mode: ViewMode;
+  alternative: number;
+  inspect: (n: number) => void;
   plan: Plan;
   edge: number;
   areas: District[];
@@ -88,6 +91,21 @@ export function drawOverlay(
       links[edge].forEach((n) => pin(n, 5, "#e7980a"));
     }
   }
+  if (mode === "Decision" && resident >= 0) {
+    const paths = optionsAt(f, resident);
+    const chosen = paths[0],
+      second =
+        paths.find((r) => r.s === state.alternative && !r.selected) ?? paths[1];
+    if (second) {
+      line(second.path, "#201d19df", 8);
+      line(second.path, "#ffce66", 4, "7 6");
+    }
+    if (chosen) {
+      line(chosen.path, "#06202a", 9);
+      line(chosen.path, "#46ffe1", 5);
+    }
+    if (f.positions[resident] >= 0) pin(f.positions[resident], 7, "#0c7866");
+  }
   if (mode === "Districts" && resident >= 0) {
     const { path } = residentPath(run, resident);
     const here = path[Math.min(t, path.length - 1)];
@@ -154,13 +172,14 @@ export function drawOverlay(
       if (mode === "Plan") {
         const k = nearestEdge(pts, x, y);
         if (k >= 0) state.pickRoad(k);
-      } else if (mode === "Districts") {
+      } else if (mode === "Districts" || mode === "Decision") {
         const dist = (p: Point) => Math.hypot(p[0] - x, p[1] - y);
         const node = pts.reduce(
           (best, p, i) => (dist(p) < dist(pts[best]) ? i : best),
           0,
         );
-        state.pickArea(districtOf(node));
+        if (mode === "Decision") state.inspect(node);
+        else state.pickArea(districtOf(node));
       }
     },
   };

@@ -1,6 +1,7 @@
 import { useRef, useMemo, useState, useEffect, type ReactNode } from "react";
 import {
   Activity,
+  BrainCircuit,
   Archive,
   ArrowRight,
   Box,
@@ -34,6 +35,7 @@ import {
 import {
   defaults,
   urban,
+  response,
   simulate,
   policies,
   turns,
@@ -56,13 +58,16 @@ import { report } from "./report";
 import { ArchiveView, type Study } from "./Archive";
 import { outcome } from "./analysis";
 import { Research, csv } from "./Research";
+import { Decisions } from "./Decisions";
+import { pickTraveler } from "./decision";
 import "./lab.css";
 import "./studio.css";
 import "./console.css";
+import "./decisions.css";
 
 const pages = ["Simulation", "Experiments", "Saved runs"];
-const views = ["City view", "Road plan", "Districts", "Fleet"];
-const press = [Map, Route, LayoutGrid, BusFront];
+const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
+const press = [Map, Route, LayoutGrid, BusFront, BrainCircuit];
 function Modal({
   title,
   close,
@@ -122,7 +127,7 @@ function Modal({
   );
 }
 export default function Lab() {
-  const [cfg, set] = useState(urban),
+  const [cfg, set] = useState(response),
     [plan, assign] = useState<Plan>(emptyPlan),
     [tab, view] = useState(0),
     [page, go] = useState(0),
@@ -135,7 +140,7 @@ export default function Lab() {
     [t, time] = useState(4),
     [playing, play] = useState(false),
     [speed, rate] = useState(1),
-    [index, choose] = useState(0),
+    [index, choose] = useState<number>(policies.indexOf("Balanced")),
     [lighting, light] = useState(0),
     [top, flat] = useState(false),
     [angle, rotate] = useState(15),
@@ -144,7 +149,8 @@ export default function Lab() {
     [camera, lens] = useState<"Map" | "Drone" | "Ride">("Map"),
     [layer, layers] = useState(true),
     [heat, density] = useState(false),
-    [forecast, show] = useState(false),
+    [forecast, show] = useState(0),
+    [alternative, compare] = useState(-1),
     [wide, expand] = useState(false);
   const runs = useMemo(
     () => policies.map((p) => simulate(cfg, p, undefined, plan)),
@@ -156,7 +162,14 @@ export default function Lab() {
     policy = policies[index];
   const events = useMemo(() => alerts(run, cfg, plan), [run, cfg, plan]);
   const areas = useMemo(() => districts(run, t), [run, t]);
-  const mode = tab === 1 ? "Plan" : tab === 2 ? "Districts" : "City";
+  const mode =
+    tab === 1
+      ? "Plan"
+      : tab === 2
+        ? "Districts"
+        : tab === 4
+          ? "Decision"
+          : "City";
   const study = { cfg, policy, plan, turn: t };
   const close = () => open("");
   function seek(n: number) {
@@ -171,10 +184,17 @@ export default function Lab() {
     lens("Map");
     recenter((i) => i + 1);
   }
+  function decisionResident(id: number) {
+    play(false);
+    trace(id);
+    select(-1);
+    compare(-1);
+  }
   function change(i: number) {
     view(i);
     fit();
-    trace(-1);
+    trace(i === 4 ? pickTraveler(f) : -1);
+    compare(-1);
     select(-1);
     toggle(false);
     play(false);
@@ -228,24 +248,26 @@ export default function Lab() {
           "This fleet change removes orders for unavailable vehicles. Continue?",
         )
       )
-        return;
+        return false;
       assign({ ...plan, orders });
     }
     play(false);
-    trace(-1);
+    if (tab !== 4 || resident >= next.population) trace(-1);
+    compare(-1);
     if (track >= 0) fit();
     set(next);
+    return true;
   }
   function reset() {
-    set(urban);
+    set(response);
     assign(emptyPlan);
     seek(0);
-    choose(0);
+    choose(policies.indexOf("Balanced"));
     go(0);
     change(0);
     layers(true);
     light(0);
-    show(false);
+    show(0);
     density(false);
     rate(1);
     road(0);
@@ -260,7 +282,10 @@ export default function Lab() {
           value={cfg[k]}
           disabled={
             (k === "dispatch" && !cfg.teams) ||
-            (k === "busPolicy" && !cfg.buses) ||
+            (k === "busPolicy" &&
+              !cfg.buses &&
+              !cfg.ambulances &&
+              !cfg.engines) ||
             (k === "cascade" && ["Flood", "Wildfire"].includes(cfg.hazard))
           }
           onChange={(e) =>
@@ -324,6 +349,10 @@ export default function Lab() {
   const riding = track >= 0 ? f.responders[track] : null;
   const onMap = (n: number) => {
     if (track >= 0) fit();
+    if (tab === 4) {
+      trace(pickTraveler(f, n));
+      compare(-1);
+    }
     select(n);
     play(false);
   };
@@ -356,7 +385,7 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V7</em>
+          Relay <em>V8</em>
         </div>
         <nav className="nav7">
           {pages.map((p, i) => {
@@ -536,10 +565,18 @@ export default function Lab() {
                       <label>
                         <input
                           type="checkbox"
-                          checked={forecast}
-                          onChange={() => show(!forecast)}
+                          checked={forecast === 2}
+                          onChange={() => show(forecast === 2 ? 0 : 2)}
                         />
                         Forecast +2
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={forecast === 4}
+                          onChange={() => show(forecast === 4 ? 0 : 4)}
+                        />
+                        Forecast +4
                       </label>
                       <label>
                         Lighting
@@ -577,9 +614,11 @@ export default function Lab() {
                       resident,
                       pickRoad,
                       pickArea,
+                      alternative,
+                      inspect: onMap,
                       track,
                       zoom,
-                      focus,
+                      focus: tab === 4 && resident >= 0 ? -1 : focus,
                       layer,
                       run,
                       t,
@@ -606,7 +645,7 @@ export default function Lab() {
                     <i className={playing ? "running" : ""} />
                     {playing ? "Running" : t === turns ? "Finished" : "Paused"}
                     <span />T{String(t).padStart(2, "0")}
-                    {forecast ? " · Forecast +2" : ""}
+                    {forecast ? " · Forecast +" + forecast : ""}
                   </div>
                   <div className="angle7">
                     <button
@@ -695,6 +734,19 @@ export default function Lab() {
                             ? "Sheltered"
                             : "J" + (f.positions[resident] + 1))
                         )
+                      ) : tab === 4 ? (
+                        resident >= 0 ? (
+                          "Resident #" +
+                          (resident + 1) +
+                          " · " +
+                          (f.goals[resident] >= 0
+                            ? "Site " + "ABCD"[f.goals[resident]]
+                            : f.positions[resident] < 0
+                              ? "Sheltered"
+                              : "No walking route")
+                        ) : (
+                          "Select a junction"
+                        )
                       ) : tab === 3 ? (
                         "Select a destination for dispatch"
                       ) : (
@@ -746,7 +798,9 @@ export default function Lab() {
                         ? "Select a road"
                         : tab === 2
                           ? "Trace a resident"
-                          : "Select a vehicle"}
+                          : tab === 4
+                            ? "Select a junction"
+                            : "Select a vehicle"}
                   </small>
                 </div>
                 <div className="transport">
@@ -832,6 +886,19 @@ export default function Lab() {
                         }}
                       />
                     )}
+                    {focus >= 0 && (
+                      <button
+                        className="explain8"
+                        onClick={() => {
+                          change(4);
+                          trace(pickTraveler(f, focus));
+                          select(focus);
+                        }}
+                      >
+                        <BrainCircuit />
+                        Inspect decisions at J{focus + 1}
+                      </button>
+                    )}
                     <Monitor
                       f={f}
                       c={cfg}
@@ -842,6 +909,33 @@ export default function Lab() {
                       }}
                     />
                   </>
+                )}
+                {tab === 4 && (
+                  <Decisions
+                    {...{
+                      run,
+                      t,
+                      focus,
+                      policy,
+                      cfg,
+                      alternative,
+                      compare,
+                      forecast,
+                      seek,
+                    }}
+                    id={resident}
+                    change={(id) =>
+                      decisionResident(id < 0 ? pickTraveler(f) : id)
+                    }
+                    show={(h) => {
+                      play(false);
+                      show(h);
+                    }}
+                    priority={(n) => {
+                      choose(policies.indexOf("Balanced"));
+                      config({ ...cfg, priority: n });
+                    }}
+                  />
                 )}
                 {tab === 1 && (
                   <PlanPanel
@@ -871,6 +965,18 @@ export default function Lab() {
                         : null
                     }
                   />
+                )}
+                {tab === 2 && resident >= 0 && (
+                  <button
+                    className="explain8"
+                    onClick={() => {
+                      change(4);
+                      decisionResident(resident);
+                    }}
+                  >
+                    <BrainCircuit />
+                    Explain this resident’s route
+                  </button>
                 )}
                 {tab === 2 && (
                   <DistrictPanel
@@ -951,7 +1057,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 7.0</span>
+          emergency guidance.<span>Relay 8.0</span>
         </footer>
       </div>
       {modal && (
@@ -960,11 +1066,24 @@ export default function Lab() {
             <>
               <p>Changes recompute the full replay at the selected turn.</p>
               <div className="presets7">
-                <button onClick={() => config(urban)}>Urban response</button>
+                <button
+                  onClick={() => {
+                    if (config(response)) choose(policies.indexOf("Balanced"));
+                  }}
+                >
+                  V8 response
+                </button>
+                <button
+                  onClick={() => {
+                    if (config(urban)) choose(0);
+                  }}
+                >
+                  Urban V7
+                </button>
                 <button
                   onClick={() =>
                     config({
-                      ...urban,
+                      ...response,
                       hazard: "Wildfire",
                       weather: 0,
                       wind: -1,
@@ -973,13 +1092,21 @@ export default function Lab() {
                 >
                   Wildfire
                 </button>
-                <button onClick={() => config(defaults)}>Classic V6</button>
+                <button
+                  onClick={() => {
+                    if (config(defaults)) choose(0);
+                  }}
+                >
+                  Classic V6
+                </button>
               </div>
               <div className="controls">{keys.map(field)}</div>
               <p>
                 Pairing is sampled among residents at the same home junction. A
                 pair leaves together and walks at the slower pace. Cascade
-                enables signal outages and secondary fires during shaking.
+                enables signal outages and secondary fires during shaking. Team
+                MAPPO coordinates ambulance and bus pickups. Balanced priority
+                applies only to the Balanced routing policy.
               </p>
               <button className="mint7" onClick={close}>
                 Done <ArrowRight />
@@ -988,7 +1115,8 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                Keep this run or bring in an existing Relay V6 or V7 JSON plan.
+                Keep this run or bring in an existing Relay V6, V7 or V8 JSON
+                plan.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />

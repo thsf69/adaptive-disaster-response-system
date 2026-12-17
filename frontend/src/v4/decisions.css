@@ -1,0 +1,233 @@
+.lab .tab4 aside p,
+.lab .dispatch8,
+.lab .tip8 {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #afc1d2;
+  margin: 10px 0 0;
+}
+.lab .tab4 h2 {
+  font-size: 17px;
+  margin-bottom: 10px;
+}
+.lab .tab4 h2 svg,
+.lab .explain8 svg {
+  color: #5de2c1;
+}
+.lab .brain8 {
+  background: linear-gradient(128deg, #13282c, #121a23 72%);
+  border-color: #2b524f;
+}
+.lab .brain8 label {
+  display: block;
+  font-size: 14px;
+  min-width: 0;
+}
+.lab .brain8 select {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.lab .brain8 .status8 {
+  color: var(--bright);
+}
+.choose8 {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 10px;
+}
+.lab .choose8 button {
+  height: 39px;
+}
+.costKey8 {
+  display: flex;
+  gap: 5px 9px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #c8d7df;
+  margin: 12px 0;
+}
+.costKey8 span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.costKey8 i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+.lab .route8 {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+  width: 100%;
+  font-size: 14px;
+  grid-template-columns: 1fr;
+  padding: 8px 10px;
+}
+.lab .route8:disabled {
+  opacity: 1;
+  color: #69ecd0;
+  border-color: #286a60;
+  background: #112f30;
+}
+.lab .route8:not(:disabled)[aria-pressed="true"] {
+  color: #ffdf8b;
+  border-color: #776340;
+  background: #2b261d;
+}
+.route8 span {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.route8 b {
+  margin-left: auto;
+}
+.lab .route8 small {
+  font-size: 12px;
+  color: inherit;
+  opacity: 0.92;
+}
+.route8 .parts8 {
+  height: 6px;
+  border-radius: 4px;
+  gap: 0;
+  background: #32404a;
+  overflow: hidden;
+}
+.route8 .parts8 i {
+  height: 100%;
+}
+.why8 summary {
+  color: #c2e8e3;
+  font-size: 14px;
+  cursor: pointer;
+  padding-top: 10px;
+}
+.costs8 > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  font-size: 13px;
+  padding: 5px 0;
+  color: #ccdeeb;
+}
+.costs8 > div > *:not(:first-child) {
+  text-align: right;
+}
+.risk8 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.lab .risk8 button {
+  display: grid;
+  justify-content: stretch;
+  gap: 3px;
+  text-align: left;
+  padding: 8px 10px 0;
+  overflow: hidden;
+  font-size: 13px;
+}
+.risk8 b {
+  font-size: 20px;
+}
+.risk8 i {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+}
+.lab .explain8 {
+  padding: 13px;
+  background: #183631;
+  color: #88f5da;
+  border-color: #27635c;
+}
+.lab .layer8 {
+  color: #fbd997;
+}
+.lab .tab4 .siteTag {
+  pointer-events: none;
+}
+.lab .mapHeader7 nav button {
+  padding: 0 9px;
+}
+.lab .heading7 .quickSelect7 select {
+  max-width: 100%;
+}
+.lab .quickSelect7 {
+  min-width: 0;
+}
+.lab .routeLegend8 {
+  color: #f8d384;
+}
+@media (max-width: 1280px) {
+  .lab .mapHeader7 nav button {
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .lab .maptools7 span {
+    display: none;
+  }
+}
+@media (max-width: 740px), (min-width: 1051px) and (max-width: 1140px) {
+  .lab .mapHeader7 nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .lab .mapHeader7 {
+    height: auto;
+    min-height: 82px;
+    display: grid;
+    gap: 0;
+    grid-template-columns: 1fr;
+    padding: 0 8px;
+  }
+  .lab .mapHeader7 nav {
+    height: 42px;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .lab .mapHeader7 nav button {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .lab .maptools7 {
+    padding: 4px 0 7px;
+    justify-content: space-between;
+  }
+  .lab .maptools7 span {
+    display: inline;
+  }
+  .lab .maptools7 button {
+    padding: 5px 9px;
+  }
+  .lab .layers7 {
+    top: 78px;
+    left: 6px;
+    right: auto;
+    max-height: 300px;
+    overflow: auto;
+  }
+  .lab .full7 .harbor,
+  .lab .full7 .basicCity {
+    height: calc(100dvh - 266px);
+  }
+  .lab .tab4 .readout7 {
+    max-width: 62%;
+  }
+}
+@media (max-width: 360px) {
+  .lab .mapHeader7 nav button {
+    font-size: 11px;
+    padding: 0 2px;
+  }
+  .lab .risk8 button {
+    font-size: 12px;
+    padding: 8px 5px 0;
+  }
+}

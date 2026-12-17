@@ -26,7 +26,7 @@ export function report(
   plan: Plan,
   parameters: string[],
 ) {
-  const paint = ["#057365", "#6745b4", "#b55613", "#1355ad"];
+  const paint = ["#057365", "#6745b4", "#b55613", "#1355ad", "#a12469"];
   const data = runs.map(summary);
   const areas = runs.map((run) => districts(run, turns));
   const base =
@@ -40,7 +40,7 @@ export function report(
         '<polyline stroke="' +
         paint[i] +
         '" stroke-width="2.5" stroke-dasharray="' +
-        ["none", "7 3", "2 4", "10 2 2 2"][i] +
+        ["none", "7 3", "2 4", "10 2 2 2", "5 2 1 2"][i] +
         '" fill="none" points="' +
         r.frames
           .map((f) =>
@@ -51,11 +51,11 @@ export function report(
     )
     .join("");
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Relay V7 | ${c.hazard} | Seed ${c.seed}</title>
+  <title>Relay V8 | ${c.hazard} | Seed ${c.seed}</title>
   <style>
   *{box-sizing:border-box}body{max-width:880px;margin:35px auto;padding:0 22px;color:#192c42;font:15px/1.48 system-ui,sans-serif}header{color:#07685d;font-weight:700;font-size:12px;letter-spacing:1.8px;border-bottom:2px solid;padding-bottom:12px}h1{line-height:1.1;margin:22px 0 10px;letter-spacing:-1px}h2{font-size:18px;margin:20px 0 10px}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #c4d3d9;text-align:right;padding:8px 5px}td:first-child,th:first-child{text-align:left}th{background:#eff5f7;font-size:12px}svg{display:block;width:100%;margin:10px auto;max-width:760px}p,footer{color:#485869;font-size:13px}.wrap{overflow:auto}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(139px,1fr));gap:6px;color:#425669;font-size:12px}footer{border-top:1px solid #99aabb;margin-top:16px;padding-top:10px}strong{color:#152b45}section{break-inside:avoid}@media print{body{margin:0;padding:0}h2{margin:12px 0 6px}.meta{grid-template-columns:repeat(4,1fr)}.wrap{overflow:visible}svg{max-width:660px}th,td{font-size:11px}}
   </style>
-  <header>RELAY V7　 /　 PORT MERIDIAN　 /　 SEED ${c.seed}</header>
+  <header>RELAY V8　 /　 PORT MERIDIAN　 /　 SEED ${c.seed}</header>
   <h1>${c.hazard} evacuation study</h1>
   <p>One matched simulation of ${c.population} fictional residents over ${turns} turns. Forecast sheltered ${diff === 0 ? "as many residents as Distance" : Math.abs(diff) + (diff > 0 ? " more" : " fewer") + " residents than Distance"}. This single seed cannot establish a general advantage.</p>
   <section><h2>Final outcomes</h2><div class="wrap"><table>
@@ -66,7 +66,7 @@ export function report(
   <svg viewBox="0 0 710 207" role="img" aria-label="Cumulative share of residents sheltered over thirty turns">
   ${[0, 50, 100].map((v) => `<text x="39" y="${178 - v * 1.58}" text-anchor="end" font-size="11">${v}%</text><path d="M46 ${174 - v * 1.58}h630" stroke="#ccdce3"/>`).join("")}
   ${[0, 5, 10, 15, 20, 25, 30].map((t) => `<text x="${46 + 21 * t}" y="194" text-anchor="middle" font-size="11">${t}</text>`).join("")}${path}</svg>
-  <p>${policies.map((p, i) => `<b style="color:${paint[i]}">${p} · ${["solid", "dashes", "dots", "dash dot"][i]}</b>`).join("　　 ")}</p></section>
+  <p>${policies.map((p, i) => `<b style="color:${paint[i]}">${p} · ${["solid", "dashes", "dots", "dash dot", "short dash dot"][i]}</b>`).join("　　 ")}</p></section>
   <section><h2>Response and access</h2><div class="wrap"><table><tr><th>Routing</th><th>Slower sheltered</th><th>Peak closures</th><th>By bus</th><th>Traffic waits</th><th>Spray turns</th><th>Site loads A / B / C / D</th></tr>
   ${runs.map((r, i) => `<tr><td>${policies[i]}</td><td>${r.frames[turns].slowSafe} / ${r.people.filter((p) => p.slow).length}</td><td>${Math.max(...r.frames.map((f) => f.roads.filter((e) => !e.limit).length))}</td><td>${r.frames[turns].busSafe}</td><td>${r.frames[turns].trafficWait}</td><td>${data[i].sprayTurns}</td><td>${r.frames[turns].used.join(" / ")}</td></tr>`).join("")}</table></div></section>
   <section><h2>Plan impact at turn 30</h2>
@@ -75,9 +75,9 @@ export function report(
   ${data.map((d, i) => `<tr><td>${policies[i]}</td><td>${base[i].sheltered}</td><td>${d.sheltered}</td><td>${d.exposure - base[i].exposure}</td><td>${d.queueTurns - base[i].queueTurns}</td></tr>`).join("")}</table></div>
   <p>Changes are plan minus base. The base removes the extra intake team, manual orders and scheduled closures while keeping the original scenario.</p></section>
   <section><h2>Residents still outside by home district</h2>
-  <div class="wrap"><table><tr><th>District</th><th>Population</th><th>Forecast</th><th>Reactive</th><th>Distance</th><th>Adaptive</th></tr>
+  <div class="wrap"><table><tr><th>District</th><th>Population</th><th>Forecast</th><th>Reactive</th><th>Distance</th><th>Adaptive</th><th>Balanced</th></tr>
   ${names.map((n, i) => `<tr><td>${n}</td><td>${areas[0][i].total}</td>${areas.map((a) => "<td>" + a[i].outside + "</td>").join("")}</tr>`).join("")}</table></div></section>
   <section><h2>Reproduction settings</h2><div class="meta">${parameters.map((x) => "<div>" + x + "</div>").join("")}</div>
-  <footer>Synthetic research simulation. Forecast uses a two-turn trend. Reactive uses current risk and congestion. Distance uses road length. Adaptive factors in demand, traffic and projected hazards. Traffic waits count delayed vehicle-turns. Responders can change subsequent fire intensity. All policies obey closures and shelter limits. The model has no real emergency guidance or casualty predictions.</footer></section></html>`;
-  download("Relay-v7-" + c.hazard + "-" + c.seed + ".html", "text/html", html);
+  <footer>Synthetic research simulation. Forecast uses a two-turn trend. Reactive uses current risk and congestion. Distance uses road length. Adaptive factors in demand, traffic and projected hazards. Balanced adds a learned four-turn projection, recent admission queues and a selectable priority. Traffic waits count delayed vehicle-turns. Responders can change subsequent fire intensity. All policies obey closures and shelter limits. The model has no real emergency guidance or casualty predictions.</footer></section></html>`;
+  download("Relay-v8-" + c.hazard + "-" + c.seed + ".html", "text/html", html);
 }

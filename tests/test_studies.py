@@ -58,7 +58,11 @@ def test_overlapping_intervals(example, kind):
 
 
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Needs test PostgreSQL")
-def test_round_trip(monkeypatch, example):
+@pytest.mark.parametrize("version", [7, 8])
+def test_round_trip(monkeypatch, example, version):
+    if version == 8:
+        example.update(version=8, policy="Balanced")
+        example["cfg"].update(priority=1, crowd=2, busPolicy=2)
     url = os.environ["TEST_DATABASE_URL"]
     monkeypatch.setenv("DATABASE_URL", url)
     saved = client.post(api, json=example)
@@ -71,3 +75,16 @@ def test_round_trip(monkeypatch, example):
     finally:
         with psycopg.connect(url) as db:
             db.execute("DELETE FROM relay_studies WHERE id=%s", (identifier,))
+
+
+def test_v8_profile(monkeypatch, example):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    example.update(version=8, policy="Balanced")
+    assert client.post(api, json=example).status_code == 422
+    example["cfg"].update(crowd=1, priority=0, busPolicy=2)
+    assert client.post(api, json=example).status_code == 503
+    example["cfg"]["crowd"] = 3
+    assert client.post(api, json=example).status_code == 422
+    example["cfg"]["crowd"] = 1
+    example["version"] = 7
+    assert client.post(api, json=example).status_code == 422

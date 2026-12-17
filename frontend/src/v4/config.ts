@@ -20,7 +20,9 @@ export const labels: Record<keyof Settings, string> = {
   traffic: "Civilian vehicles",
   families: "Household pairing",
   cascade: "Cascading effects",
-  busPolicy: "Bus dispatch",
+  busPolicy: "Rescue dispatch",
+  priority: "Balanced priority",
+  crowd: "Crowd response",
 };
 export const label = (k: string, v: string | number) => {
   switch (k) {
@@ -44,7 +46,11 @@ export const label = (k: string, v: string | number) => {
     case "dispatch":
       return ["Greedy", "Q-learning"][+v];
     case "busPolicy":
-      return ["Demand", "MAPPO"][+v];
+      return ["Demand", "Bus MAPPO", "Team MAPPO"][+v];
+    case "priority":
+      return ["Balanced", "Lower exposure", "Fewer queues"][+v];
+    case "crowd":
+      return ["Off", "Moderate", "High"][+v];
     case "damage":
     case "cascade":
       return +v ? "On" : "Off";

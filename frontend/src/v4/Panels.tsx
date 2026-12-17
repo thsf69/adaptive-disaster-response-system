@@ -410,6 +410,32 @@ export function Fleet({
         <h2>
           Response fleet <small>Turn {f.t}</small>
         </h2>
+        {v && (
+          <p className="dispatch8">
+            {v.role} {v.number} ·{" "}
+            {v.manual
+              ? "Following an active order. "
+              : v.passengers.length
+                ? "Delivering passengers. "
+                : v.evaluated
+                  ? "Evaluated " +
+                    v.evaluated +
+                    " pickup locations. " +
+                    v.need +
+                    " eligible at J" +
+                    (v.target + 1) +
+                    ". "
+                  : ""}
+            {v.target >= 0
+              ? "Target J" +
+                (v.target + 1) +
+                " · projected intensity " +
+                Math.round(100 * f.projection.four[v.target]) +
+                "/100 at T" +
+                (f.t + 4)
+              : v.status}
+          </p>
+        )}
         <div className="fleet7">
           {f.responders.map((car, i) => (
             <button

@@ -17,7 +17,7 @@ import {
   type Criterion,
   type Row,
 } from "./analysis";
-export const colors = ["#53dfc1", "#a69bff", "#f9bd76", "#5ab7ff"];
+export const colors = ["#53dfc1", "#a69bff", "#f9bd76", "#5ab7ff", "#f398cc"];
 const metrics = [
   "sheltered",
   "exposure",
@@ -29,7 +29,7 @@ type Metric = (typeof metrics)[number];
 export function csv(cfg: Settings, plan: Plan, results: Row[]) {
   const rows = results.map((d) => ({ ...cfg, ...serializePlan(plan), ...d }));
   download(
-    "Relay-v7-" + cfg.hazard + "-" + results.length + ".csv",
+    "Relay-v8-" + cfg.hazard + "-" + results.length + ".csv",
     "text/csv",
     [
       Object.keys(rows[0]).join(","),
@@ -64,7 +64,7 @@ export function Curves({ runs, turn }: { runs: Run[]; turn: number }) {
           fill="none"
           strokeWidth="2.8"
           stroke={colors[i]}
-          strokeDasharray={["", "7 3", "2 4", "11 3 2 3"][i]}
+          strokeDasharray={["", "7 3", "2 4", "11 3 2 3", "5 2 1 2"][i]}
           points={r.frames
             .map((f) =>
               [40 + (f.t * 580) / 30, 156 - (144 * f.sheltered) / end].join(
@@ -91,7 +91,7 @@ function stat(rows: Row[], key: Metric) {
   return mean.toFixed(1) + " ± " + sd.toFixed(1);
 }
 function Matched({ rows }: { rows: Row[] }) {
-  const [candidate, choose] = useState<Policy>("Adaptive"),
+  const [candidate, choose] = useState<Policy>("Balanced"),
     [base, reference] = useState<Policy>("Forecast"),
     [criterion, metric] = useState<Criterion>("queueTurns");
   const data = useMemo(
@@ -309,7 +309,7 @@ export function Research({
           Matched experiments
         </h2>
         <p>
-          Run all four policies with the same residents and initial hazards per
+          Run all five policies with the same residents and initial hazards per
           seed. Engine response can change later fire intensity. Results show
           means and sample standard deviations.
         </p>
@@ -337,7 +337,7 @@ export function Research({
             }}
           >
             {busy
-              ? "Cancel · " + rows.length + " / " + count * 4
+              ? "Cancel · " + rows.length + " / " + count * policies.length
               : "Run " + count + " seeds"}
           </button>
           {full && (
@@ -347,7 +347,7 @@ export function Research({
             </button>
           )}
         </div>
-        {busy && <progress max={4 * count} value={rows.length} />}
+        {busy && <progress max={policies.length * count} value={rows.length} />}
         {full && (
           <div className="scroll">
             <table>
@@ -390,6 +390,12 @@ export function Research({
       <section>
         <h2>How routing works</h2>
         <p>
+          Balanced combines travel distance, current risk, the two-turn trend, a
+          four-turn hazard model and recent street and intake queues. Adjust its
+          priorities in Decisions. A lower score wins among reachable sites with
+          available beds.
+        </p>
+        <p>
           Forecast extrapolates the last observed risk change by two turns.
           Reactive uses present risk and previous flow. Distance minimizes
           street length. Adaptive updates shortest paths with prior pedestrian
@@ -403,9 +409,10 @@ export function Research({
           lanes. All trips take one turn per edge.
         </p>
         <p>
-          Both learned dispatchers are experimental. In 48 separate evaluation
-          cases, the trained bus policy lowered mean exposure but delivered
-          fewer bus passengers. All data and time scales are synthetic.
+          Team MAPPO scores pickup locations for ambulances and buses. All
+          learned dispatchers are experimental. The synthetic crowd model can
+          add one hesitation per household. Results depend on the scenario and
+          assumptions.
         </p>
       </section>
     </div>

@@ -8,6 +8,7 @@ export function outcome(run: Run, policy: Policy, seed: number) {
     byBus: end.busSafe,
     trafficWait: end.trafficWait,
     slowSheltered: end.slowSafe,
+    hesitationTurns: run.frames.reduce((a, f) => a + f.hesitations, 0),
   };
 }
 export type Row = ReturnType<typeof outcome>;
