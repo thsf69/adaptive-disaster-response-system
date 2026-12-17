@@ -3,9 +3,41 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
+## V4 · Evacuation studio
+
+Open the dashboard and press **Run**. The initial view is turn 4 of a compound flood and earthquake. Use the slider to inspect turn 7, when the simulated aftershock arrives. Switch between 3D and overhead views, rotate the city and compare the three routing policies. Choose an intake halt to stop new admissions at one shelter from turn 5 onward. Residents already sheltered stay in place.
+
+V4 runs entirely in TypeScript in the browser, including when served by FastAPI. It needs no external data or API keys. The **V3 lab** link retains the original Mesa server, archive, manual road closures and offline replay. The models have different assumptions and their results are not interchangeable.
+
+### Model
+
+- Each resident has an ID, a seeded starting junction, a departure turn from 0 to 3, a mobility class and a queue history. The slower walker setting is a sampling probability. Slower walkers rest for one turn after a move. At each turn residents compete for temporary bed reservations by descending local risk, road wait and then ascending ID.
+- Each road shares 18 crossing slots in both directions. At endpoint risk 0.48 the limit drops to 9. At 0.84 it closes. Crews add nine slots each on distinct overloaded roads ranked by excess demand. The hazard fields are illustrative functions of location, time and severity. Compound takes the maximum of flood and earthquake intensity.
+- Distance routing minimizes hops. Reactive adds four times peak endpoint risk and previous road flow divided by 12. Forecast substitutes a two-turn linear extrapolation of the latest risk change, clipped to [0,1]. All three compute shortest paths from each available shelter at every step. This is heuristic planning with no trained model or reinforcement learning.
+- White and purple markers track individuals and can overlap. Building geometry is decorative. Motion interpolates positions for display. The forecast overlay changes hazard shading only. Counts describe the start of the displayed turn, and next moves refer to the upcoming transition.
+- Exposure is unsheltered person-turns at risk ≥ 0.5. Queue turns sum residents denied crossing due to throughput. These metrics do not estimate injury or survival.
+
+### Reproducible experiments
+
+Select **Run 10 seeds** for matched runs from the selected seed through seed + 9. Each seed changes the population, with identical people and hazards across policies. The batch reports means and sample standard deviations and offers a raw CSV. Results CSV exports the three current single-seed summaries. Missing 90% milestones are blank in CSV.
+
+With the default compound scenario, 1,200 residents, 340 beds per site, three crews and seeds 42–51, these are the 30-turn means.
+
+| Policy | Sheltered | Exposure | Queue turns |
+| --- | ---: | ---: | ---: |
+| Forecast | 1181.3 | 1448.8 | 225.5 |
+| Reactive | 1176.9 | 1497.7 | 215.8 |
+| Distance | 1193.2 | 1665.9 | 898.1 |
+
+Distance sheltered more residents in this sample. Forecast had the lowest mean exposure. These findings apply only to this synthetic experiment.
+
+### Build and test V4
+
+With Node 24, run `npm ci`, `node --test model.test.mjs` and `npm run build` in frontend. From the project root run `python standalone.py Relay-v4.html` to produce one portable file with both labs. Open it directly. For browser checks install Python Playwright and Chromium, then run `python check_v4.py` and `python check_dashboard.py`. Set CHROMIUM for a custom executable. Each script also accepts a server URL.
+
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. PostgreSQL stores snapshots when you click Archive. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. In the V3 lab, PostgreSQL stores snapshots when you click Archive. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -17,6 +49,10 @@ python -m uvicorn backend.main:app
 ```
 
 On Windows use `py -3.12 -m venv .venv` and activate with `.venv\Scripts\Activate.ps1`. Open http://127.0.0.1:8000. Export JSON works without a database. To enable archiving set DATABASE_URL to a writable PostgreSQL database before starting the server. Inspect snapshots with `SELECT id, config, result->>'evacuated' FROM runs ORDER BY id DESC;`.
+
+## V3 lab reference
+
+Choose **V3 lab** or open `/#v3` to use these original features.
 
 ### Reproduce a comparison
 
@@ -59,6 +95,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v3.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v4.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

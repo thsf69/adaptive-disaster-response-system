@@ -1,3 +1,4 @@
+import Lab from "./v4/Lab";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -397,7 +398,16 @@ function App() {
         <b>
           <span className="logo">◈</span> Relay
         </b>
-        <span>Adaptive Disaster Response System</span>
+        <a
+          href="./"
+          onClick={(e) => {
+            e.preventDefault();
+            location.hash = "v4";
+            location.reload();
+          }}
+        >
+          Open V4
+        </a>
         <small>{offline ? "OFFLINE MODEL" : "SIMULATION SERVER"}　/　V3</small>
       </header>
       <div className="bar">
@@ -708,4 +718,6 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  location.hash === "#v3" ? <App /> : <Lab />,
+);
