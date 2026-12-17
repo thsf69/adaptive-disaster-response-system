@@ -20,5 +20,7 @@ s = s.replace(
     + next(assets.glob("*.js")).read_text().replace("</script", "<\\/script")
     + "</script></body>",
 )
-license_text = Path("frontend/THREE-LICENSE.txt").read_text()
+license_text = "\n".join(
+    p.read_text() for p in sorted(Path("frontend").glob("*-LICENSE.txt"))
+)
 Path(sys.argv[1]).write_text(s + f"\n<!-- {license_text} -->")

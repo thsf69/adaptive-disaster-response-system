@@ -1,11 +1,13 @@
-"""Playwright smoke test for a standalone V6 build or a local server."""
+"""Exercise the Relay studio in a standalone file, or on a local server."""
 
 from pathlib import Path
 import csv, os, sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+    browser = pw.chromium.launch(
+        executable_path=os.getenv("CHROMIUM"), args=["--enable-unsafe-swiftshader"]
+    )
     p = browser.new_page(viewport={"width": 1440, "height": 1080})
     if os.getenv("BASIC_MAP"):
         p.add_init_script(
@@ -13,72 +15,133 @@ with sync_playwright() as pw:
         )
     errors = []
     p.on("pageerror", lambda err: errors.append(str(err)))
-    p.set_default_timeout(45000)
+    p.set_default_timeout(25000)
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v6.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v7.html").resolve().as_uri()
     )
     p.wait_for_selector("canvas")
+    basic = p.locator(".fallback").count()
     if os.getenv("BASIC_MAP"):
-        p.wait_for_selector(".fallback")
+        assert basic
+
+    def click(name):
+        p.get_by_role("button", name=name, exact=True).first.click()
+
+    def field(label):
+        return p.get_by_label(label, exact=True)
+
+    click("Export")
     with p.expect_download() as dl:
-        p.locator(".report").click()
+        click("Study report")
     report = dl.value.path().read_text()
-    assert "Compound evacuation study" in report and "By ambulance" in report
-    assert report.count("<polyline") == 3
+    assert (
+        "Compound evacuation study" in report
+        and "By ambulance" in report
+        and "By bus" in report
+    )
+    assert report.count("<polyline") == 4
+    with p.expect_download() as dl:
+        click("Results CSV")
+    assert len(list(csv.DictReader(dl.value.path().read_text().splitlines()))) == 4
+    click("Close dialog")
     if os.getenv("SHOT"):
         p.screenshot(path=os.environ["SHOT"], full_page=True)
-    if p.locator(".harbor").count():
-        p.get_by_role("button", name="Zoom in").click()
-        p.locator("canvas").click(
-            position={
-                "x": p.locator("canvas").bounding_box()["width"] * 0.43,
-                "y": p.locator("canvas").bounding_box()["height"] * 0.43,
-            }
-        )
-        p.wait_for_selector(".inspector")
-        p.get_by_text("Close", exact=True).click()
-        p.get_by_text("Fit", exact=True).click()
-        p.get_by_text("Expand", exact=True).click()
-        p.keyboard.press("Escape")
-        p.wait_for_selector(".wide", state="detached")
-        p.locator(".Ambulance").first.click()
-        p.wait_for_selector(".tracking")
-        p.get_by_label("Lighting").select_option("2")
-        p.get_by_text("Fit", exact=True).click()
-        p.locator(".roads button").first.click()
-        p.wait_for_selector(".inspector")
-        p.get_by_text("Close", exact=True).click()
-    p.get_by_text("Forecast +2", exact=True).click()
-    p.get_by_text("Top view", exact=True).click()
-    p.locator(".primary").click()
-    p.wait_for_selector('small:has-text("TURN 5")')
-    p.locator(".primary").click()
-    p.get_by_text("Run 10 seeds").click()
-    with p.expect_download() as dl:
-        p.get_by_text("Download 30 runs · CSV").click()
-    rows = list(csv.DictReader(dl.value.path().read_text().splitlines()))
-    assert len(rows) == 30 and len({r["seed"] for r in rows}) == 10
-    print(p.locator("table").last.inner_text())
-    p.locator(".controls select").first.select_option("Earthquake")
-    p.get_by_text("All settings +").click()
-    p.locator(".controls select").nth(6).select_option("0")
-    assert p.locator("table").count() == 1
-    p.locator(".controls select").nth(9).select_option("5")
-    p.locator(".controls select").first.select_option("Wildfire")
-    p.locator(".controls select").nth(10).select_option("-1")
-    p.locator(".controls select").nth(11).select_option("2")
-    p.locator(".controls select").nth(15).select_option("1")
-    p.locator(".Engine").first.click()
+    if not basic:
+        click("Zoom in")
+    canvas = p.locator("canvas")
+    rect = canvas.bounding_box()
+    canvas.click(position={"x": rect["width"] * 0.43, "y": rect["height"] * 0.43})
+    p.wait_for_selector(".inspector")
+    click("Close")
+    if not basic:
+        click("Fit")
+    click("Expand")
+    p.keyboard.press("Escape")
+    p.wait_for_selector(".full7", state="detached")
+    click("Layers")
+    field("Lighting").select_option("2")
+    field("Forecast +2").check()
+    field("Crowd density").check()
+    click("Close layers")
+    click("Top view")
+    if not basic:
+        click("Drone")
+    click("Fleet")
+    p.locator(".Bus").first.click()
     p.wait_for_selector(".tracking")
+    if not basic:
+        click("Ride")
     p.locator(".tracking").click()
+    field("Dispatch target").select_option("32")
+    click("Dispatch from T4")
+    expect(p.locator(".edits")).to_contain_text("Bus 1")
+    click("Cancel order")
+    expect(p.locator(".edits > div")).to_have_count(0)
+    click("City view")
+    click("Run")
+    p.wait_for_function("Number(document.querySelector('[aria-label=Turn]').value)>4")
+    click("Pause")
+    click("Experiments")
+    click("Run 10 seeds")
+    with p.expect_download() as dl:
+        click("Download 40 runs · CSV")
+    rows = list(csv.DictReader(dl.value.path().read_text().splitlines()))
+    assert (
+        len(rows) == 40
+        and len({r["seed"] for r in rows}) == 10
+        and len({r["policy"] for r in rows}) == 4
+    )
+    print(p.locator("table").last.inner_text(), flush=True)
+    expect(p.locator(".difference7 > div")).to_have_count(10)
+    expect(p.locator(".pairedStats7")).to_contain_text("10 of 10 seeds")
+    field("Comparison measure").select_option("exposure")
+    expect(p.locator(".pairedStats7")).to_contain_text("0 of 10 seeds")
+    p.set_viewport_size({"width": 390, "height": 844})
+    assert p.evaluate("document.body.scrollWidth") <= 390
+    click("Replay Adaptive")
+    expect(field("Routing policy")).to_have_value("3")
+    click("Experiments")
+    expect(p.locator(".difference7 > div")).to_have_count(10)
+    p.set_viewport_size({"width": 1440, "height": 1080})
+    field("Scenario").select_option("Earthquake")
+    assert p.locator("table").count() == 1
+    click("Settings")
+    assert p.locator(".controls select").count() == 21
+    for label, value in [
+        ("Halt from T5", "0"),
+        ("Bridge closure", "5"),
+        ("Fire spread", "-1"),
+        ("Weather", "2"),
+        ("Crew dispatch", "1"),
+        ("Bus dispatch", "1"),
+    ]:
+        field(label).select_option(value)
+    click("Done")
+    field("Routing policy").select_option("3")
+    click("Saved runs")
+    click("Save snapshot")
+    expect(p.locator(".entry7").first).to_contain_text("Earthquake · Adaptive")
+    if os.getenv("TEST_DATABASE_URL") and sys.argv[1].startswith("http"):
+        click("Save to database")
+        p.get_by_text("Saved to PostgreSQL.").wait_for()
+    p.reload()
+    click("Saved runs")
     p.set_viewport_size({"width": 390, "height": 820})
     assert p.evaluate("document.body.scrollWidth") <= 390
-    p.get_by_text("Reset", exact=True).click()
-    assert p.locator(".controls select").first.input_value() == "Compound"
-    assert p.get_by_label("Turn", exact=True).input_value() == "0"
+    click("Restore")
+    expect(field("Scenario")).to_have_value("Earthquake")
+    expect(field("Routing policy")).to_have_value("3")
+    click("Fleet")
+    p.locator(".Engine").first.click()
+    p.wait_for_selector(".tracking")
+    assert p.evaluate("document.body.scrollWidth") <= 390
+    click("Reset")
+    assert field("Scenario").input_value() == "Compound"
+    assert field("Turn").input_value() == "0"
     p.locator("header a").click()
     p.wait_for_selector(".map")
     p.locator("header a").click()
     p.wait_for_selector("canvas")
     assert not errors, errors
+    print("Studio passed on", "canvas" if basic else "WebGL")
     browser.close()

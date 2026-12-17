@@ -1,37 +1,3 @@
-.lab .views {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  border-radius: 9px;
-  background: #081623;
-  border: 1px solid #253d4e;
-  padding: 3px;
-}
-.lab .views button {
-  color: #b2c6dc;
-  border: 0;
-  background: transparent;
-  font-size: 14px;
-  font-weight: 550;
-  padding: 8px 13px;
-  white-space: nowrap;
-}
-.lab .views button:hover {
-  color: white;
-}
-.lab .views [aria-pressed="true"] {
-  background: #235652;
-  color: #92ffeb;
-}
-.lab .views button i {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  background: #ffc870;
-  border-radius: 50%;
-  vertical-align: middle;
-  margin-left: 6px;
-}
 .lab .basicCity {
   position: relative;
 }
@@ -53,21 +19,7 @@
 .lab .zonePin:hover rect {
   stroke-width: 2;
 }
-.lab .mapStatus {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  padding: 8px 10px;
-  color: #ffecb0;
-  background: #0a1a28ed;
-  border: 1px solid #8393899e;
-  border-radius: 7px;
-  font:
-    12px ui-monospace,
-    monospace;
-  pointer-events: none;
-}
-.lab .workspace-Plan .harbor canvas {
+.lab .tab1 .harbor canvas {
   cursor: crosshair;
 }
 .lab .stage .siteTag.reinforced:after {
@@ -229,72 +181,6 @@
   font-size: 11px;
   padding: 6px;
 }
-.lab .layout aside {
-  align-content: start;
-}
-.lab .layout:not(.workspace-City) aside section {
-  padding: 15px;
-}
-.lab .layout:not(.workspace-City) aside h2 {
-  margin-bottom: 10px;
-}
-@media (min-width: 1051px) {
-  .lab .layout:not(.workspace-City) {
-    grid-template-columns: minmax(0, 2.7fr) minmax(335px, 1fr);
-  }
-  .lab .layout:not(.workspace-City) .scene:not(.wide) {
-    position: sticky;
-    top: 10px;
-  }
-}
-@media (max-width: 1050px) {
-  .lab .layout:not(.workspace-City) aside {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-    align-items: start;
-  }
-}
-@media (max-width: 760px) {
-  .lab .bar .tools {
-    padding-bottom: 4px;
-  }
-  .lab .views button {
-    padding: 6px 9px;
-    font-size: 12px;
-  }
-  .lab .scene h2 {
-    gap: 7px;
-  }
-  .lab .mapStatus {
-    left: 5px;
-    bottom: 45px;
-    font-size: 10px;
-    padding: 5px;
-    max-width: 61%;
-  }
-  .lab .basicCity ~ .mapStatus {
-    bottom: 86px;
-  }
-  .lab .views {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    width: 100%;
-  }
-  .lab .scene h2 .tools {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    width: 100%;
-  }
-  .lab .workspace-Plan .key span,
-  .lab .workspace-Districts .key span {
-    display: none;
-  }
-  .lab .layout:not(.workspace-City) .scene .intakes {
-    display: none;
-  }
-  .lab .layout:not(.workspace-City) .scene .hint + p {
-    display: none;
-  }
-}
 .lab .example6 {
   display: grid;
   gap: 4px;
@@ -310,4 +196,18 @@
   color: #b9cbdc;
   font-size: 12px;
   line-height: 1.5;
+}
+.lab .example6,
+.lab .placement .action6 {
+  white-space: normal;
+}
+@media (max-width: 370px) {
+  .lab .transport button,
+  .lab .transport select {
+    padding-inline: 6px;
+    min-width: 0;
+  }
+  .lab .transport select {
+    width: 55px;
+  }
 }

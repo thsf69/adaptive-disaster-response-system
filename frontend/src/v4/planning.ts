@@ -1,4 +1,5 @@
 import {
+  defaults,
   links,
   simulate,
   summary,
@@ -36,6 +37,20 @@ export const closureName = (x: Closure) =>
   (x.until === x.from + 1 ? "" : "–" + (x.until - 1));
 export const serializePlan = (plan: Plan) => ({
   team: siteName(plan.team),
+  orders: (plan.orders ?? [])
+    .map(
+      (x) =>
+        x.role +
+        " " +
+        x.number +
+        " J" +
+        (x.node + 1) +
+        " T" +
+        x.from +
+        "–" +
+        (x.until - 1),
+    )
+    .join(" | "),
   teamStart: plan.team < 0 ? "" : plan.from,
   scheduledClosures: plan.closures.map(closureName).join(" | "),
 });
@@ -165,18 +180,23 @@ export const options = {
   engines: [0, 1, 2, 4],
   damage: [1, 0],
   dispatch: [0, 1],
+  buses: [0, 1, 2, 4],
+  traffic: [0, 24, 48, 72],
+  families: [0, 15, 30, 50],
+  cascade: [0, 1],
+  busPolicy: [0, 1],
 } satisfies Record<keyof Settings, (string | number)[]>;
 export const settingsKeys = Object.keys(options) as (keyof Settings)[];
 export function parseStudy(text: string) {
   const fail = (): never => {
-    throw new Error("Choose a valid Relay V6 plan.");
+    throw new Error("Choose a valid Relay V6 or V7 plan.");
   };
   const ok = (x: number, range: number) =>
     Number.isInteger(x) && x >= 0 && x < range;
   if (text.length > 65536) fail();
   const obj = JSON.parse(text);
   if (
-    obj?.version !== 6 ||
+    ![6, 7].includes(obj?.version) ||
     !obj.cfg ||
     !obj.plan ||
     !policies.includes(obj.policy) ||
@@ -185,7 +205,11 @@ export function parseStudy(text: string) {
     fail();
   const cfg = {} as Settings;
   for (const k of settingsKeys) {
-    const v = obj.cfg[k];
+    const v =
+      obj.version === 6 &&
+      ["buses", "traffic", "families", "cascade", "busPolicy"].includes(k)
+        ? defaults[k]
+        : obj.cfg[k];
     if (!options[k].some((n) => n === v)) fail();
     Object.assign(cfg, { [k]: v });
   }
@@ -209,6 +233,37 @@ export function parseStudy(text: string) {
     )
       fail();
     plan.closures.push({ edge: x.edge, from: x.from, until: x.until });
+  }
+  if (obj.plan.orders !== undefined) {
+    if (!Array.isArray(obj.plan.orders) || obj.plan.orders.length > 24) fail();
+    plan.orders = [];
+    for (const order of obj.plan.orders) {
+      const { role, number, node, from, until } = order;
+      if (
+        !["Ambulance", "Engine", "Bus"].includes(role) ||
+        !Number.isInteger(number) ||
+        number < 1 ||
+        number >
+          (role === "Bus"
+            ? cfg.buses
+            : role === "Engine"
+              ? cfg.engines
+              : cfg.ambulances) ||
+        !ok(node, 96) ||
+        !ok(from, turns) ||
+        !ok(until, turns + 1) ||
+        until <= from ||
+        plan.orders.some(
+          (x) =>
+            role === x.role &&
+            x.number === number &&
+            x.from < until &&
+            x.until > from,
+        )
+      )
+        fail();
+      plan.orders.push({ role, number, node, from, until });
+    }
   }
   return { cfg, plan, turn: obj.turn as number, policy: obj.policy as Policy };
 }

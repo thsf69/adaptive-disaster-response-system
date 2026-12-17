@@ -1,0 +1,126 @@
+"""Portable V7 replay inputs. Use only on a private development server."""
+
+import os
+from typing import Literal
+import psycopg
+from psycopg.types.json import Jsonb
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+router = APIRouter(prefix="/api/studies")
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Config(Strict):
+    hazard: Literal["Flood", "Wildfire", "Earthquake", "Compound"]
+    seed: Literal[42, 73, 99, 121, 181]
+    population: Literal[600, 1200, 1800]
+    beds: Literal[220, 340, 480]
+    slow: Literal[0, 10, 25, 50]
+    severity: Literal[1, 2, 3]
+    outage: int = Field(ge=-1, le=3)
+    teams: Literal[0, 1, 3, 5]
+    wind: int = Field(ge=-1, le=1)
+    bridge: Literal[-1, 2, 5, 9]
+    intake: Literal[12, 24, 36, 60]
+    ambulances: Literal[0, 2, 4, 6]
+    engines: Literal[0, 1, 2, 4]
+    damage: Literal[0, 1]
+    weather: Literal[0, 1, 2]
+    dispatch: Literal[0, 1]
+    buses: Literal[0, 1, 2, 4]
+    traffic: Literal[0, 24, 48, 72]
+    families: Literal[0, 15, 30, 50]
+    cascade: Literal[0, 1]
+    busPolicy: Literal[0, 1]
+
+
+class Interval(Strict):
+    from_: int = Field(alias="from", ge=0, le=29)
+    until: int = Field(ge=1, le=30)
+
+
+class Closure(Interval):
+    edge: int = Field(ge=0, le=162)
+
+
+class Order(Interval):
+    role: Literal["Ambulance", "Bus", "Engine"]
+    number: int = Field(ge=1, le=6)
+    node: int = Field(ge=0, le=95)
+
+
+class Plan(Strict):
+    from_: int = Field(alias="from", ge=0, le=29)
+    team: int = Field(ge=-1, le=3)
+    closures: list[Closure] = Field(max_length=24)
+    orders: list[Order] = Field(default_factory=list, max_length=24)
+
+
+class Study(Strict):
+    version: Literal[7]
+    turn: int = Field(ge=0, le=30)
+    policy: Literal["Forecast", "Reactive", "Distance", "Adaptive"]
+    cfg: Config
+    plan: Plan
+
+    @model_validator(mode="after")
+    def validate_schedule(self):
+        counts = {
+            "Ambulance": self.cfg.ambulances,
+            "Engine": self.cfg.engines,
+            "Bus": self.cfg.buses,
+        }
+        intervals = {}
+        for item in [*self.plan.orders, *self.plan.closures]:
+            if isinstance(item, Order):
+                if item.number > counts[item.role]:
+                    raise ValueError("Missing vehicle")
+                key = (item.role, item.number)
+            else:
+                key = item.edge
+            previous = intervals.setdefault(key, [])
+            if item.until <= item.from_ or any(
+                item.from_ < end and start < item.until for start, end in previous
+            ):
+                raise ValueError("Invalid schedule")
+            previous.append((item.from_, item.until))
+        return self
+
+
+def execute(study=None):
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise HTTPException(503, "PostgreSQL disabled")
+    try:
+        with psycopg.connect(url, connect_timeout=4) as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS relay_studies(id bigserial PRIMARY KEY, saved_at timestamptz DEFAULT now(), study jsonb NOT NULL)"
+            )
+            if study:
+                data = Jsonb(study.model_dump(by_alias=True))
+                return {
+                    "id": db.execute(
+                        "INSERT INTO relay_studies(study) VALUES (%s) RETURNING id",
+                        (data,),
+                    ).fetchone()[0]
+                }
+            rows = db.execute(
+                "SELECT id,saved_at,study FROM relay_studies ORDER BY id DESC LIMIT 25"
+            )
+            return [{"id": i, "date": date, "study": s} for i, date, s in rows]
+    except psycopg.Error:
+        raise HTTPException(503, "Archive unavailable")
+
+
+@router.get("")
+def recent():
+    return execute()
+
+
+@router.post("", status_code=201)
+def save(study: Study):
+    return execute(study)

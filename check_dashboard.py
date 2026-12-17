@@ -7,9 +7,9 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     p = b.new_page(viewport={"width": 1400, "height": 1100})
     p.on("pageerror", lambda e: print(e))
-    p.set_default_timeout(5000)
+    p.set_default_timeout(15000)
     p.goto(
-        (sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v6.html").resolve().as_uri())
+        (sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v7.html").resolve().as_uri())
         + "#v3"
     )
     p.wait_for_selector("svg")

@@ -1,0 +1,57 @@
+import type { Settings } from "./model";
+export const labels: Record<keyof Settings, string> = {
+  hazard: "Scenario",
+  severity: "Severity",
+  population: "Residents",
+  beds: "Beds per site",
+  slow: "Slower walkers",
+  teams: "Road crews",
+  outage: "Halt from T5",
+  seed: "Population seed",
+  intake: "Intake per turn",
+  bridge: "Bridge closure",
+  wind: "Fire spread",
+  weather: "Weather",
+  ambulances: "Ambulances",
+  engines: "Fire engines",
+  damage: "Block damage",
+  dispatch: "Crew dispatch",
+  buses: "Evacuation buses",
+  traffic: "Civilian vehicles",
+  families: "Household pairing",
+  cascade: "Cascading effects",
+  busPolicy: "Bus dispatch",
+};
+export const label = (k: string, v: string | number) => {
+  switch (k) {
+    case "bridge":
+      return (
+        { "-1": "None", "2": "West", "5": "Central", "9": "East" } as Record<
+          string,
+          string
+        >
+      )[v];
+    case "outage":
+      return ["None", "Site A", "Site B", "Site C", "Site D"][+v + 1];
+    case "wind":
+      return ["West", "Calm", "East"][+v + 1];
+    case "severity":
+      return ["Low", "Medium", "High"][+v - 1];
+    case "traffic":
+      return +v === 0 ? "None" : v;
+    case "weather":
+      return ["Clear", "Showers", "Storm"][+v];
+    case "dispatch":
+      return ["Greedy", "Q-learning"][+v];
+    case "busPolicy":
+      return ["Demand", "MAPPO"][+v];
+    case "damage":
+    case "cascade":
+      return +v ? "On" : "Off";
+    case "families":
+    case "slow":
+      return v + "%";
+    default:
+      return v;
+  }
+};

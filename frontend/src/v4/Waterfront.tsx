@@ -8,6 +8,8 @@ import { drawOverlay, type MapState } from "./mapLayers";
 type Props = MapState & {
   reset: number;
   night: number;
+  heat: boolean;
+  cameraMode: "Map" | "Drone" | "Ride";
   track: number;
   run: Run;
   t: number;
@@ -42,7 +44,9 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
   overlay.classList.add("mapInk");
   host.append(overlay);
   let pick: ReturnType<typeof drawOverlay> | undefined;
-  const camera = new T.OrthographicCamera(-7, 7, 5, -5, 0.1, 70);
+  const ortho = new T.OrthographicCamera(-7, 7, 5, -5, 0.01, 85);
+  const drone = new T.PerspectiveCamera(23, 1, 0.014, 110);
+  let camera: T.OrthographicCamera | T.PerspectiveCamera = ortho;
   const district = build(scene);
   // Vertex alpha interpolates local flood intensity continuously between gauges.
   const surface = new T.PlaneGeometry(1, 1, 11, 7);
@@ -87,7 +91,8 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     rubble = pool(cube, 2000),
     heads = pool(sphere, 1900),
     stripe = pool(cube, 1200),
-    cars = pool(cube, 540),
+    cars = pool(cube, 2000),
+    heatLayer = pool(new T.CylinderGeometry(1, 1, 1, 24), 120, 0.52),
     water = pool(cube, 500, 0.56),
     fire = pool(flame, 500),
     smoke = pool(sphere, 600, 0.32);
@@ -178,9 +183,39 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
         )
         .add(pan);
     }
-    camera.position.copy(target).addScaledVector(dir, 22);
+    camera = latest.top || latest.cameraMode === "Map" ? ortho : drone;
+    if (camera === drone) {
+      const ride = latest.cameraMode === "Ride" && unit;
+      drone.aspect = width / height;
+      drone.fov = ride ? 64 : 23;
+      if (ride) {
+        let front = unit;
+        for (let j = latest.t - 1; front.node === front.to && j >= 0; j--)
+          front = latest.run.frames[j].responders[latest.track];
+        const facing =
+          front.node === front.to
+            ? new T.Vector3(0, 0, -1)
+            : new T.Vector3(
+                xOf(front.to) - xOf(front.node),
+                0,
+                zOf(front.to) - zOf(front.node),
+              ).normalize();
+        drone.position.copy(target).addScaledVector(facing, -0.67);
+        drone.position.y = 0.54;
+        target.addScaledVector(facing, 0.51);
+        target.y = 0.085;
+      } else
+        drone.position
+          .copy(target)
+          .addScaledVector(
+            dir,
+            (span /
+              (2 * Math.tan((drone.fov * Math.PI) / 360) * drone.aspect)) *
+              1.08,
+          );
+    } else camera.position.copy(target).addScaledVector(dir, 22);
     camera.lookAt(target);
-    Object.assign(camera, {
+    Object.assign(ortho, {
       left: -span / 2,
       right: span / 2,
       top: (radius * height) / 2,
@@ -213,6 +248,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       tag.style.pointerEvents = latest.mode === "City" ? "auto" : "none";
       const n = sites[i],
         p = new T.Vector3(xOf(n), 0.18, zOf(n)).project(camera);
+      tag.hidden = p.z > 1 || p.z < -1;
       tag.style.left = (p.x + 1) * 50 + "%";
       tag.style.top = (1 - p.y) * 50 + "%";
       tag.classList.toggle(
@@ -227,6 +263,26 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       f = run.frames[t];
     if (district(f.damage, latest.night, f.rainfall))
       renderer.shadowMap.needsUpdate = true;
+    heatLayer.count = 0;
+    if (latest.heat) {
+      const counts = nodes.map(() => 0);
+      for (const pos of f.positions) if (pos >= 0) counts[pos]++;
+      counts.forEach((n, i) => {
+        if (n < 1) return;
+        const r = 0.1 + Math.min(0.38, Math.sqrt(n) * 0.042);
+        put(
+          heatLayer,
+          xOf(i),
+          0.087,
+          zOf(i),
+          r,
+          0.014,
+          r,
+          n >= 20 ? "#ff4c56" : n >= 8 ? "#ffb44e" : "#78faff",
+        );
+      });
+    }
+    dirty(heatLayer);
     rubble.count = 0;
     f.damage.forEach((stress, k) => {
       if (stress < 0.28) return;
@@ -476,6 +532,74 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
           );
         }
       });
+    // Civilian traffic follows the exact accepted crossing of each turn.
+    f.traffic.forEach(({ node, to, bike }, i) => {
+      const dx = xOf(to) - xOf(node),
+        dz = zOf(to) - zOf(node);
+      const a = Math.atan2(-dz, dx);
+      const x = xOf(node) + u * dx + Math.sin(a) * 0.036,
+        z = zOf(node) + u * dz + Math.cos(a) * 0.036;
+      const paint = [
+        "#a8c4ca",
+        "#e14f35",
+        "#f5e1b5",
+        "#2d4862",
+        "#32b8c4",
+        "#e4a244",
+      ][i % 6];
+      if (bike) {
+        for (const d of [-1, 1])
+          put(
+            cars,
+            x + Math.cos(a) * 0.036 * d,
+            0.04,
+            z - Math.sin(a) * 0.036 * d,
+            0.035,
+            0.045,
+            0.018,
+            "#182435",
+            a,
+          );
+        put(cars, x, 0.071, z, 0.085, 0.037, 0.035, paint, a);
+        put(cars, x, 0.109, z, 0.027, 0.057, 0.035, "#394566", a);
+        put(heads, x, 0.144, z, 0.018, 0.018, 0.018, "#fffdf3");
+      } else {
+        put(cars, x, 0.051, z, 0.155, 0.05, 0.074, paint, a);
+        put(cars, x, 0.087, z, 0.093, 0.028, 0.068, "#23374f", a);
+        put(cars, x, 0.104, z, 0.063, 0.009, 0.071, paint, a);
+        for (const d of [-1, 1]) {
+          put(
+            cars,
+            x + Math.cos(a) * 0.079 * d,
+            0.053,
+            z - Math.sin(a) * 0.079 * d,
+            0.008,
+            0.013,
+            0.052,
+            d === 1 ? "#fff2c9" : "#ff5145",
+            a,
+          );
+        }
+      }
+    });
+    f.lights.forEach((signal, n) => {
+      if (signal < 0) return;
+      const x = xOf(n) - 0.102,
+        z = zOf(n) - 0.102;
+      put(cars, x, 0.103, z, 0.014, 0.183, 0.014, "#4a505a");
+      put(cars, x, 0.195, z, 0.047, 0.089, 0.035, "#1b2837");
+      for (const side of [0, 1])
+        put(
+          cars,
+          x,
+          0.174 + side * 0.04,
+          z,
+          0.05,
+          0.024,
+          0.041,
+          signal === 2 ? "#f5ad2f" : side === signal ? "#32f5aa" : "#f13a33",
+        );
+    });
     const vehicles = [
       ...f.vehicles.map((v) => ({
         ...v,
@@ -492,10 +616,17 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       const x = T.MathUtils.lerp(xOf(n), xOf(to), u),
         z = T.MathUtils.lerp(zOf(n), zOf(to), u),
         a = Math.atan2(zOf(n) - zOf(to), xOf(to) - xOf(n));
-      const truck = role === "Engine",
+      const bus = role === "Bus",
+        truck = role === "Engine",
         medical = role === "Ambulance";
-      const body = truck ? "#e4422e" : medical ? "#fafbf6" : "#ffb434";
-      const length = truck ? 0.35 : medical ? 0.284 : 0.218;
+      const body = bus
+        ? "#2a93ff"
+        : truck
+          ? "#e4422e"
+          : medical
+            ? "#fafbf6"
+            : "#ffb434";
+      const length = bus ? 0.41 : truck ? 0.35 : medical ? 0.284 : 0.218;
       const part = (
         dx: number,
         y: number,
@@ -518,6 +649,9 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
         );
       };
       part(0, 0.1, 0, length, 0.078, 0.133, body);
+      part(-length / 2, 0.159, 0, 0.008, 0.042, 0.111, "#1c364d");
+      for (const side of [-1, 1])
+        part(-length / 2, 0.094, side * 0.049, 0.01, 0.025, 0.021, "#ff3c2e");
       part(-0.035, 0.153, 0, length - 0.078, 0.066, 0.134, body);
       part(length / 2 - 0.039, 0.151, 0, 0.069, 0.04, 0.128, "#173754");
       part(length / 2 - 0.039, 0.177, 0, 0.072, 0.014, 0.131, body);
@@ -553,6 +687,20 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
             : "#fc3323",
         );
         part(length / 2, 0.103, 0.042 * side, 0.007, 0.025, 0.028, "#fff3c3");
+      }
+      if (bus) {
+        for (const side of [-1, 1])
+          for (let j = 0; j < 6; j++)
+            part(
+              -0.17 + j * 0.049,
+              0.157,
+              side * 0.067,
+              0.041,
+              0.045,
+              0.005,
+              "#142e44",
+            );
+        part(-0.038, 0.191, 0, 0.19, 0.014, 0.077, "#d7e7ee");
       }
       if (medical) {
         part(-0.037, 0.19, 0, 0.106, 0.01, 0.032, "#e03027");
@@ -596,7 +744,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     total = 0;
   };
   canvas.onpointermove = (e) => {
-    if (!dragging) return;
+    if (!dragging || latest.cameraMode === "Ride") return;
     const dx = e.clientX - sx,
       dy = e.clientY - sy;
     total += Math.abs(dx) + Math.abs(dy);
@@ -617,6 +765,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
   canvas.onpointerup = (e) => {
     dragging = false;
     if (total > 6) return;
+    if (latest.cameraMode === "Ride") return;
     const rect = canvas.getBoundingClientRect();
     if (pick) {
       pick.pick(e.clientX - rect.left, e.clientY - rect.top);

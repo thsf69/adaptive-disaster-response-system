@@ -1,0 +1,48 @@
+{
+  "version": 7,
+  "turn": 4,
+  "cfg": {
+    "hazard": "Compound",
+    "seed": 42,
+    "population": 1200,
+    "beds": 340,
+    "slow": 25,
+    "severity": 2,
+    "outage": -1,
+    "teams": 3,
+    "wind": 1,
+    "bridge": -1,
+    "intake": 36,
+    "ambulances": 4,
+    "engines": 2,
+    "damage": 1,
+    "weather": 1,
+    "dispatch": 0,
+    "busPolicy": 0,
+    "buses": 2,
+    "traffic": 48,
+    "families": 30,
+    "cascade": 1
+  },
+  "policy": "Adaptive",
+  "plan": {
+    "team": 0,
+    "from": 2,
+    "closures": [
+      {
+        "edge": 0,
+        "from": 4,
+        "until": 9
+      }
+    ],
+    "orders": [
+      {
+        "role": "Bus",
+        "number": 1,
+        "node": 25,
+        "from": 0,
+        "until": 3
+      }
+    ]
+  }
+}

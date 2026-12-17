@@ -47,9 +47,9 @@ export function StudyFile({
       <button
         onClick={() =>
           download(
-            "Relay-v6-plan.json",
+            "Relay-v7-plan.json",
             "application/json",
-            JSON.stringify({ version: 6, cfg, policy, turn: t, plan }, null, 2),
+            JSON.stringify({ version: 7, cfg, policy, turn: t, plan }, null, 2),
           )
         }
       >
@@ -85,7 +85,7 @@ export function StudyFile({
       </button>
       {error && (
         <button className="fileError" role="alert" onClick={() => warn(false)}>
-          Invalid V6 plan. Current run kept. ×
+          Invalid plan. Current run kept. ×
         </button>
       )}
     </>
@@ -99,6 +99,7 @@ function Optimizer({ cfg, plan, policy, update }: Omit<Common, "t"> & Edit) {
   const raw = useRef<(Placement & { seed: number })[]>([]);
   useEffect(() => {
     if (!busy) return;
+    raw.current = [];
     const iterator = evaluate(cfg, policy, plan);
     let timer = 0;
     function next() {
@@ -125,7 +126,7 @@ function Optimizer({ cfg, plan, policy, update }: Omit<Common, "t"> & Edit) {
       ...metrics,
     }));
     download(
-      "Relay-v6-placement.csv",
+      "Relay-v7-placement.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),
@@ -385,15 +386,23 @@ export function PlanPanel({
           );
         })}
         <p>
-          Base uses the same scenario and routing without scheduled closures or
-          the extra team.
+          Base uses the same scenario and routing without added closures,
+          dispatch orders or intake support.
         </p>
-        {(plan.closures.length > 0 || plan.team >= 0) && (
+        {(plan.closures.length > 0 ||
+          plan.team >= 0 ||
+          !!plan.orders?.length) && (
           <button onClick={() => update(emptyPlan)}>Clear plan</button>
         )}
       </section>
       <Optimizer
-        key={JSON.stringify([cfg, policy, plan.closures, plan.from])}
+        key={JSON.stringify([
+          cfg,
+          policy,
+          plan.closures,
+          plan.from,
+          plan.orders,
+        ])}
         {...{ cfg, policy, plan, update }}
       />
     </>
@@ -478,7 +487,7 @@ export function DistrictPanel({
                   {f.positions[id] === -1
                     ? "Sheltered"
                     : f.riding[id] >= 0
-                      ? "Ambulance"
+                      ? f.responders[f.riding[id]].role
                       : f.risk[f.positions[id]] >= 0.5
                         ? "At risk"
                         : "Outside"}
@@ -494,7 +503,9 @@ export function DistrictPanel({
                 (node + 1) +
                 " · " +
                 (f.riding[resident] >= 0
-                  ? "Ambulance " + (f.riding[resident] + 1)
+                  ? f.responders[f.riding[resident]].role +
+                    " " +
+                    f.responders[f.riding[resident]].number
                   : t < person.ready
                     ? "Awaiting departure"
                     : "Outside")}
@@ -517,8 +528,13 @@ export function DistrictPanel({
             Exposure turns<b>{route.exposure}</b>
           </div>
           <div className="pair">
-            Ambulance turns<b>{route.riding}</b>
+            Onboard turns<b>{route.riding}</b>
           </div>
+          {person.partner >= 0 && (
+            <div className="pair">
+              Household companion<b>#{person.partner + 1}</b>
+            </div>
+          )}
           <div className="journey">
             {route.path.map((n, i) =>
               i === 0 || route.path[i - 1] !== n || i === person.arrived ? (

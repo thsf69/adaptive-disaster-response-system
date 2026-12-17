@@ -1,3 +1,4 @@
+from .studies import router
 import os
 from pathlib import Path
 import psycopg
@@ -8,7 +9,8 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from .engine import City, Scenario, simulate
 
-app = FastAPI(title="Adaptive Disaster Response System", version="3.0")
+app = FastAPI(title="Adaptive Disaster Response System", version="7.0")
+app.include_router(router)
 
 
 @app.post("/api/simulate")

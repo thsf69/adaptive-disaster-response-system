@@ -1,4 +1,4 @@
-"""Browser regression test for the two V6 studio views."""
+"""Browser regression test for the V7 planning and district views."""
 
 import csv
 import json
@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.set_default_timeout(50000)
     page.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v6.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v7.html").resolve().as_uri()
     )
 
     def click(s):
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     click("Close from T4")
     page.wait_for_selector(".edits .current")
     expect(page.locator(".editPanel")).to_contain_text("Scheduled")
-    shot("plan6")
+    shot("plan7")
     page.get_by_label("Team start").select_option("2")
     click("Compare 5 placements")
     page.wait_for_selector(".ranking")
@@ -67,6 +67,7 @@ with sync_playwright() as pw:
     if page.locator(".placement .action6").is_enabled():
         page.locator(".placement .action6").click()
     page.get_by_label("Team placement").select_option("2")
+    click("Export")
     with page.expect_download() as dl:
         click("Save plan")
     config = json.loads(dl.value.path().read_text())
@@ -79,10 +80,12 @@ with sync_playwright() as pw:
         page.locator(".report").click()
     html = dl.value.path().read_text()
     assert "J1–J2" in html and "Site C from turn 2" in html and "West End" in html
+    page.keyboard.press("Escape")
     click("Clear plan")
     assert page.locator(".edits > div").count() == 0
 
     def load_plan(data):
+        click("Export")
         page.locator("input[type=file]").set_input_files(
             {
                 "name": "sample.json",
@@ -98,29 +101,32 @@ with sync_playwright() as pw:
     page.wait_for_selector(".fileError")
     assert page.locator(".edits .current").count() == 1
     page.locator(".fileError").click()
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Remove J1").click()
     expect(page.locator(".edits > div")).to_have_count(0)
     click("Districts")
     page.wait_for_selector(".zonePin")
-    shot("zones6")
+    shot("zones7")
     page.locator(".zonePin").nth(1).click()
     page.wait_for_selector(".trace")
     page.wait_for_selector(".mapInk circle", state="attached")
-    shot("trace6")
+    shot("trace7")
     page.locator(".journey button").first.click()
     expect(page.get_by_label("Turn", exact=True)).to_have_value("0")
     click("All districts")
     page.set_viewport_size({"width": 390, "height": 844})
     page.wait_for_selector(".zonePin")
-    shot("mobile6")
+    shot("mobile7")
     assert page.evaluate("document.body.scrollWidth") <= 390
     click("Road plan")
     assert page.evaluate("document.body.scrollWidth") <= 390
-    click("Reset")
+    page.get_by_role("button", name="Reset", exact=True).click()
     click("Road plan")
     click("Load stress test")
+    click("Settings")
     expect(page.locator(".controls select").nth(2)).to_have_value("1800")
     expect(page.locator(".controls select").nth(8)).to_have_value("12")
+    click("Done")
     click("Compare 5 placements")
     page.wait_for_selector(".ranking")
     best = page.locator(".ranking > div").nth(1)
@@ -130,7 +136,7 @@ with sync_playwright() as pw:
     expect(best).to_contain_text("Site B")
     expect(best).to_contain_text("1011.8")
     assert page.evaluate("document.body.scrollWidth") <= 390
-    shot("results6")
+    shot("results7")
     assert not errors, errors
     print(
         "Plan round-trip, closures, optimizer, report, district routes and mobile width passed."

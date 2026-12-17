@@ -92,10 +92,10 @@ export function build(scene: T.Scene) {
       rnd() * 4,
     );
   };
-  const water = "#287e9b",
-    lawn = "#8aa773",
+  const water = "#126c88",
+    lawn = "#81a66c",
     concrete = "#bdbbb2",
-    road = "#474f59";
+    road = "#404957";
   // Surrounding terrain and a continuous river, with quays underneath each bridge.
   box(5, -0.29, 3.55, 110, 0.32, 110, water);
   for (const bank of [-1, 1]) {
@@ -417,6 +417,18 @@ export function build(scene: T.Scene) {
     box(x, 0.12, z, 0.36, 0.026, 0.45, "#008b79");
     trim(x, 0.136, z, 0.24, 0.007, 0.063, "white");
     trim(x, 0.136, z, 0.063, 0.007, 0.24, "white");
+  }
+  // Civic buildings on the perimeter, outside the simulated road graph.
+  for (const [x, z] of [
+    [2.3, -0.7],
+    [9.1, 7.9],
+  ]) {
+    box(x, 0.18, z, 0.81, 0.37, 0.48, "#f4f1e9");
+    box(x, 0.38, z, 0.85, 0.035, 0.52, "#e1e4da");
+    for (let j = 0; j < 3; j++)
+      trim(x, 0.06 + j * 0.11, z, 0.813, 0.055, 0.484, "#598ba1");
+    for (const w of [0.07, 0.28])
+      trim(x, 0.405, z, w, 0.012, 0.35 - w, "#ed5247");
   }
   mass.bake(scene);
   const { key, sky } = lightDistrict(scene);

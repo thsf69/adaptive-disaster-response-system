@@ -22,6 +22,10 @@ function draw(
   forecast: boolean,
   off: number,
   track: number,
+  layer: boolean,
+  heat: boolean,
+  night: number,
+  focus: number,
 ) {
   const f = run.frames[t],
     risk = forecast ? f.prediction : f.risk;
@@ -127,10 +131,14 @@ function draw(
         ? "#ff705f"
         : r.crew
           ? "#ffd264"
-          : r.flow
+          : layer && r.flow
             ? "#41d9c7"
             : "#48637d",
-      !r.limit || r.crew ? 4 : r.flow ? 1.5 + Math.min(4, r.flow * 0.2) : 1,
+      !r.limit || r.crew
+        ? 4
+        : layer && r.flow
+          ? 1.5 + Math.min(4, r.flow * 0.2)
+          : 1,
     );
     ctx.setLineDash([]);
   });
@@ -192,21 +200,64 @@ function draw(
     }
   }
   // A marker represents a persistent resident ID. Small offsets separate coincident residents.
-  f.positions.forEach((n, i) => {
-    if (n < 0 || f.riding[i] >= 0) return;
-    const person = run.people[i],
-      to = run.frames[t + 1]?.positions[i] ?? n;
-    const end = base(to < 0 ? person.node : to),
-      start = base(n);
-    const [x, y] = p([
-      mix(start[0], end[0], progress) + 0.113 * Math.sin(i * 24.47),
-      mix(start[1], end[1], progress) + 0.113 * Math.cos(i * 33.37),
-      0.055,
-    ]);
-    ctx.fillStyle = person.slow ? "#d8afff" : "#f3faff";
+  if (night > 0) {
+    ctx.fillStyle = "rgba(0,7,25," + night * 0.46 + ")";
+    ctx.fillRect(0, 0, 960, 606);
+  }
+  if (heat) {
+    const counts = nodes.map(() => 0);
+    for (const n of f.positions) if (n >= 0) counts[n]++;
+    counts.forEach((count, i) => {
+      if (!count) return;
+      const [x, y] = p(base(i));
+      ctx.fillStyle =
+        count >= 20 ? "#ff4c56c9" : count >= 8 ? "#ffb44eca" : "#78faffaa";
+      ctx.beginPath();
+      ctx.arc(
+        x,
+        y,
+        scale * Math.min(0.4, 0.1 + Math.sqrt(count) * 0.047),
+        0,
+        2 * Math.PI,
+      );
+      ctx.fill();
+    });
+  }
+  if (focus >= 0) {
+    const [x, y] = p(base(focus));
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(x, y, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(x, y, scale * 0.26, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+  if (layer)
+    f.positions.forEach((n, i) => {
+      if (n < 0 || f.riding[i] >= 0) return;
+      const person = run.people[i],
+        to = run.frames[t + 1]?.positions[i] ?? n;
+      const end = base(to < 0 ? person.node : to),
+        start = base(n);
+      const [x, y] = p([
+        mix(start[0], end[0], progress) + 0.113 * Math.sin(i * 24.47),
+        mix(start[1], end[1], progress) + 0.113 * Math.cos(i * 33.37),
+        0.055,
+      ]);
+      ctx.fillStyle = person.slow ? "#d8afff" : "#f3faff";
+      ctx.beginPath();
+      ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  f.traffic.forEach((v) => {
+    const a = base(v.node),
+      b = base(v.to);
+    const [x, y] = p([
+      mix(a[0], b[0], progress),
+      mix(a[1], b[1], progress),
+      0.05,
+    ]);
+    ctx.fillStyle = v.bike ? "#f0d38a" : "#78d8ff";
+    ctx.fillRect(x - 3, y - 2, v.bike ? 3 : 6, 4);
   });
   for (const unit of [...f.responders, ...f.vehicles]) {
     const start = base(unit.node),
@@ -218,7 +269,13 @@ function draw(
     ]);
     const kind = "role" in unit ? unit.role : "Crew";
     ctx.fillStyle =
-      kind === "Crew" ? "#ffbd36" : kind === "Engine" ? "#ff482f" : "white";
+      kind === "Bus"
+        ? "#45adff"
+        : kind === "Crew"
+          ? "#ffbd36"
+          : kind === "Engine"
+            ? "#ff482f"
+            : "white";
     ctx.fillRect(x - 7, y - 6, 14, 12);
     ctx.fillStyle = kind === "Ambulance" ? "#dd3023" : "#101930";
     ctx.textAlign = "center";
@@ -257,6 +314,11 @@ export function City({
   playing,
   duration,
   track,
+  layer,
+  heat,
+  night,
+  focus,
+  select,
   ...map
 }: MapState & {
   run: Run;
@@ -268,9 +330,15 @@ export function City({
   playing: boolean;
   duration: number;
   track: number;
+  layer: boolean;
+  heat: boolean;
+  night: number;
+  focus: number;
+  select: (n: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     ink = useRef<SVGSVGElement>(null);
+  const projection = useRef<number[][]>([]);
   const handler = useRef<ReturnType<typeof drawOverlay> | null>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
@@ -282,7 +350,22 @@ export function City({
       const progress = playing
         ? Math.min((performance.now() - start) / duration, 1)
         : 0;
-      const pts = draw(ctx, run, t, progress, angle, top, forecast, off, track);
+      const pts = draw(
+        ctx,
+        run,
+        t,
+        progress,
+        angle,
+        top,
+        forecast,
+        off,
+        track,
+        layer,
+        heat,
+        night,
+        focus,
+      );
+      projection.current = pts;
       if (map.mode !== "City" && ink.current) {
         if (refresh) {
           refresh = false;
@@ -326,6 +409,10 @@ export function City({
     playing,
     duration,
     track,
+    layer,
+    heat,
+    night,
+    focus,
     map.mode,
     map.edge,
     map.resident,
@@ -335,9 +422,20 @@ export function City({
   return (
     <div className="basicCity">
       <canvas
-        onClick={(e) =>
-          handler.current?.pick(e.nativeEvent.offsetX, e.nativeEvent.offsetY)
-        }
+        onClick={(e) => {
+          const x = e.nativeEvent.offsetX,
+            y = e.nativeEvent.offsetY;
+          if (handler.current) {
+            handler.current.pick(x, y);
+            return;
+          }
+          const w = e.currentTarget.clientWidth,
+            h = e.currentTarget.clientHeight;
+          const d = projection.current.map(([a, b]) =>
+            Math.hypot((a * w) / 960 - x, (b * h) / 606 - y),
+          );
+          if (d.length) select(d.indexOf(Math.min(...d)));
+        }}
         aria-label="City with animated residents, hazard intensity and road status"
         ref={ref}
         width={1920}
