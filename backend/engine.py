@@ -3,7 +3,22 @@
 from typing import Literal
 import mesa
 import networkx as nx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+
+class Closure(BaseModel):
+    a: int = Field(ge=0, lt=96)
+    b: int = Field(ge=0, lt=96)
+    start: int = Field(ge=0, lt=30)
+    end: int = Field(gt=0, le=31)
+
+    @model_validator(mode="after")
+    def check(self):
+        x, y = divmod(self.a, 8)
+        u, v = divmod(self.b, 8)
+        if abs(x - u) + abs(y - v) != 1 or self.start >= self.end:
+            raise ValueError("Expected adjacent junctions and a nonempty time interval")
+        return self
 
 
 class Scenario(BaseModel):
@@ -12,6 +27,8 @@ class Scenario(BaseModel):
     seed: int = Field(42, ge=0, le=999999)
     severity: int = Field(2, ge=1, le=3)
     capacity: int = Field(480, ge=100, le=900)
+    closures: list[Closure] = Field(default_factory=list, max_length=24)
+    teams: int = Field(3, ge=0, le=8)
     policy: Literal["adaptive", "distance"] = "adaptive"
 
 
@@ -45,9 +62,14 @@ class Traffic(Role):
         m = self.model
         m.graph = m.base.copy()
         m.closed = []
+        manual = {
+            frozenset((divmod(c.a, 8), divmod(c.b, 8)))
+            for c in m.cfg.closures
+            if c.start <= m.t < c.end
+        }
         for a, b in m.base.edges:
             peak = max(m.risk[a], m.risk[b])
-            if peak >= 0.8:
+            if peak >= 0.8 or frozenset((a, b)) in manual:
                 m.graph.remove_edge(a, b)
                 m.closed.append([a, b])
                 continue
@@ -77,6 +99,7 @@ class Planner(Role):
         }
         m.plans = []
         m.waiting = 0
+        m.isolated = 0
         for n in m.order:
             left = m.people[n]
             for s in sorted(routes, key=lambda s: routes[s][0].get(n, float("inf"))):
@@ -94,6 +117,8 @@ class Planner(Role):
                 if not left:
                     break
             m.waiting += left
+            if not any(n in route[1] for route in routes.values()):
+                m.isolated += left
         self.report(
             f"{len(m.plans)} groups routed · {m.waiting} without a route or space"
         )
@@ -111,14 +136,19 @@ class Resources(Role):
             demand[k] = demand.get(k, 0) + p["count"]
         m.crews = []
         for edge in sorted(demand, key=demand.get, reverse=True):
+            if len(m.crews) >= m.cfg.teams:
+                break
             a, b = sorted(edge)
             road = m.graph[a][b]
             if demand[edge] > road["limit"]:
                 road["limit"] += 12
                 m.crews.append([a, b])
-                if len(m.crews) == 3:
-                    break
-        self.report(f"{len(m.crews)} of 3 crews assigned to bottlenecks")
+
+        m.queued = sum(
+            max(0, load - m.graph.edges[tuple(edge)]["limit"])
+            for edge, load in demand.items()
+        )
+        self.report(f"{len(m.crews)} of {m.cfg.teams} crews assigned to bottlenecks")
 
 
 class Coordinator(Role):
@@ -160,6 +190,7 @@ class City(mesa.Model):
         }
         self.total = sum(self.people.values())
         self.flow = {}
+        self.exposure = 0
         self.risk = {}
         self.t = 0
         self.disaster = Disaster(self)
@@ -177,6 +208,7 @@ class City(mesa.Model):
             agent.step()
 
     def step(self):
+        self.exposure += sum(self.people[n] for n in self.people if self.risk[n] >= 0.5)
         self.coordinator.move()
         self.t += 1
         self.plan()
@@ -189,6 +221,10 @@ class City(mesa.Model):
             evacuated=safe,
             assigned=self.total - safe - self.waiting,
             unassigned=self.waiting,
+            isolated=self.isolated,
+            no_space=self.waiting - self.isolated,
+            queued=self.queued,
+            exposure=self.exposure,
             agents=self.log,
             allocations=self.plans,
             closed=self.closed,

@@ -69,3 +69,44 @@ def test_archive(monkeypatch):
             ]
             == client.post("/api/simulate", json={"tick": 7}).json()
         )
+
+
+def test_closure_and_reopening():
+    event = dict(a=8, b=0, start=1, end=3)
+    run = client.post("/api/compare", json={"closures": [event], "teams": 0}).json()
+    for policy, frames in run.items():
+        assert len(frames) == 31
+        for t, d in enumerate(frames):
+            assert ([[0, 0], [1, 0]] in d["closed"]) == (1 <= t < 3)
+            assert d["isolated"] + d["no_space"] == d["unassigned"]
+            assert 0 <= d["queued"] <= d["assigned"]
+            assert not d["crews"]
+            if t:
+                prev = frames[t - 1]
+                assert d["exposure"] == prev["exposure"] + sum(
+                    n["population"] for n in prev["nodes"] if n["risk"] >= 0.5
+                )
+        assert (
+            frames[2]
+            == client.post(
+                "/api/simulate",
+                json={"tick": 2, "policy": policy, "closures": [event], "teams": 0},
+            ).json()
+        )
+
+
+@pytest.mark.parametrize(
+    "a,b,start,end", [(7, 8, 0, 3), (0, 2, 1, 3), (0, 1, 3, 3), (95, 96, 0, 1)]
+)
+def test_reject_invalid_incidents(a, b, start, end):
+    assert (
+        client.post(
+            "/api/compare", json={"closures": [dict(a=a, b=b, start=start, end=end)]}
+        ).status_code
+        == 422
+    )
+
+
+def test_isolation():
+    d = simulate(Scenario(closures=[dict(a=1, b=b, start=0, end=3) for b in (0, 2, 9)]))
+    assert d["isolated"] == d["nodes"][1]["population"] > 0

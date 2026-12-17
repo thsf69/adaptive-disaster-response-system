@@ -203,3 +203,140 @@ footer {
     font-size: 10px;
   }
 }
+.tools,
+.pair,
+.event,
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pair {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.pair b {
+  color: white;
+}
+.pair span {
+  color: #be9bff;
+}
+.tools button,
+.event button,
+.transport button,
+.transport select {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+[aria-pressed="true"] {
+  background: #153d43;
+  color: #65eed8;
+  border-color: #319789;
+}
+.grid {
+  grid-template-columns: minmax(0, 2fr) minmax(315px, 1fr);
+}
+aside,
+.map {
+  min-width: 0;
+}
+.transport {
+  border-top: 1px solid #293c50;
+  padding-top: 12px;
+  margin-top: 14px;
+  color: #b4c7da;
+  font-size: 13px;
+}
+.transport input {
+  flex: 1;
+  min-width: 80px;
+  accent-color: #57e1ce;
+  cursor: pointer;
+}
+.transport select {
+  width: auto;
+  margin: 0;
+}
+.event {
+  margin-top: 10px;
+  color: #e5cde0;
+}
+.event button {
+  margin-left: auto;
+}
+.road {
+  fill: transparent;
+  cursor: crosshair;
+}
+.road:hover,
+.road:focus {
+  fill: #ff54bcaa;
+}
+.pink {
+  color: #ff79c2 !important;
+}
+.results {
+  margin-top: 14px;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  text-align: right;
+  border-collapse: collapse;
+  text-transform: capitalize;
+}
+td,
+th {
+  padding: 10px 8px;
+  white-space: nowrap;
+  border-bottom: 1px solid #263b50;
+  font-variant-numeric: tabular-nums;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+th,
+summary {
+  font-size: 13px;
+  color: #a5bfd6;
+}
+summary {
+  cursor: pointer;
+}
+.agents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+}
+.chart svg {
+  max-height: 168px;
+}
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 550px) {
+  .transport input {
+    order: 5;
+    min-width: 100%;
+  }
+  .stats {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .stats section {
+    font-size: 11px;
+    padding: 9px;
+  }
+  .stats strong {
+    font-size: 21px;
+  }
+  .tools button {
+    padding: 7px;
+  }
+  .legend {
+    line-height: 2;
+  }
+}

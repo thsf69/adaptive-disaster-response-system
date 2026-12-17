@@ -20,7 +20,18 @@ On Windows use `py -3.12 -m venv .venv` and activate with `.venv\Scripts\Activat
 
 ### Reproduce a comparison
 
-Set Flood, High, 480 beds per site and seed 42. Press Step five times. Export JSON. Switch from Adaptive to Distance and repeat. Run either scenario to turn 30 to check for stranded people. Settings changes restart the city. Select a junction to inspect routes. Try 240 beds to see the effects of limited shelter space.
+The dashboard opens at turn 5 of the high-severity flood with seed 42, 480 beds per site and three road crews. The chart compares both policies. Switch the map between Adaptive and Distance, or drag the timeline to inspect any turn. The table always covers the entire run. Reset restores the defaults at turn zero.
+
+Choose **Close road** and select the street directly below shelter A. The closure starts at the displayed turn and applies in both directions for the chosen duration. Move to turn 10 to see a five-turn closure expire. Remove deletes the event from the entire scenario, including past turns. Hazard rules can independently keep a road closed. Up to 24 incidents can be scheduled.
+
+Change crew count, seed, intensity or beds to recompute both policies at the same turn with the same incidents. CSV contains turn-by-turn totals. JSON includes the config and both full timelines. Archive saves the displayed policy and turn only.
+
+### Read the results
+
+- Isolated people have no route to a shelter accepting arrivals, even ignoring its remaining bed count. Others without an assignment lack reachable unreserved beds.
+- Queued is the projected number of routed people held by first-road capacity in the next movement phase. It overlaps with routed. The final frame still shows this hypothetical queue.
+- Exposure counts one person-turn per unsheltered person starting a completed turn at risk ≥ 0.5. It measures cumulative presence in affected cells, with no health or casualty interpretation.
+- The default scenario gives the following outcomes. Adaptive reaches 90% at turn 9 versus 12 for Distance. Cumulative exposure is 186 versus 189 person-turns in this scenario.
 
 | Policy | Sheltered at 5 | At 10 | At 30 |
 | --- | ---: | ---: | ---: |
@@ -31,7 +42,7 @@ These are measured outcomes for one synthetic population of 1695. Five remain ou
 
 ### How it works
 
-Seven rule-based Mesa agents exchange data through one City model in backend/engine.py. Disaster updates intensity. Risk computes a flood band or radial wildfire. Traffic closes roads touching risk ≥ 0.8 and limits remaining roads to 12 or 24 people per turn. Coordinator prioritizes high-risk origins and invokes Shelter to calculate free places, Planner to reserve them for this turn and Resources to add 12 throughput on up to three overloaded roads. Coordinator moves each group at most one edge, sharing capacity in both directions. The next turn recalculates all reservations.
+Seven rule-based Mesa agents exchange data through one City model in backend/engine.py. Disaster updates intensity. Risk computes a flood band or radial wildfire. Traffic closes roads touching risk ≥ 0.8 and limits remaining roads to 12 or 24 people per turn. Coordinator prioritizes high-risk origins and invokes Shelter to calculate free places, Planner to reserve them for this turn and Resources to add 12 throughput on up to the selected number of overloaded roads (zero to eight, default three). Coordinator moves each group at most one edge, sharing capacity in both directions. The next turn recalculates all reservations.
 
 Planner runs NetworkX Dijkstra from each available shelter. Adaptive edge cost equals 1 + 5 × peak endpoint risk + last turn's traffic / 20. Distance uses unit cost. Both obey closures and capacity. The greedy planner can split groups, reroute them or leave them waiting. It has no forecast or global optimality guarantee. Occupants already admitted remain sheltered. The model omits physical hazard dynamics, injuries and individual mobility differences.
 
@@ -43,3 +54,11 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 - Run `python -m pytest -q`. Set TEST_DATABASE_URL to a disposable PostgreSQL database to include the archive integration test, which writes a row.
 - FastAPI schema at /docs. POST /api/simulate or /api/archive with e.g. `{"hazard":"wildfire","tick":7,"severity":3,"seed":42,"capacity":480,"policy":"adaptive"}`. Archive replays and saves the specified turn.
 - Connect to /ws, send the same JSON, read one frame and send the text next for each following frame until turn 30. Connections own separate cities.
+
+### Version 3 developer notes
+
+POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
+
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v3.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+
+Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

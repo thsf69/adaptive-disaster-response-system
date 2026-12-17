@@ -8,12 +8,26 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from .engine import City, Scenario, simulate
 
-app = FastAPI(title="Adaptive Disaster Response System", version="2.0")
+app = FastAPI(title="Adaptive Disaster Response System", version="3.0")
 
 
 @app.post("/api/simulate")
 def run(s: Scenario):
     return simulate(s)
+
+
+@app.post("/api/compare")
+def compare(s: Scenario):
+    """Replay both policies from turn zero with identical interventions."""
+    result = {}
+    for policy in ("adaptive", "distance"):
+        city = City(s.model_copy(update={"policy": policy, "tick": 0}))
+        frames = [city.snapshot()]
+        for _ in range(30):
+            city.step()
+            frames.append(city.snapshot())
+        result[policy] = frames
+    return result
 
 
 @app.websocket("/ws")
