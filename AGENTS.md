@@ -1,0 +1,1 @@
+Use Python 3.12 and Node 24. Keep all scenarios synthetic. Maintain conservation, shared road limits and deterministic replay. Update tests and README for model changes. Run python -m pytest -q and rebuild frontend/dist with npm ci and npm run build from frontend before delivery. Keep secrets and local environments out of Git.
