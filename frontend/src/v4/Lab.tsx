@@ -8,7 +8,8 @@ import {
   type Policy,
   type Settings,
 } from "./model";
-import { City } from "./City";
+import { Waterfront } from "./Waterfront";
+import { links, roadType, sites } from "./model";
 import "./lab.css";
 const colors = ["#60edd1", "#b8a3ff", "#ffcf7c"];
 const num = (n: number) => n.toLocaleString("en-US");
@@ -23,6 +24,9 @@ const options = {
   teams: [0, 1, 3, 5],
   outage: [-1, 0, 1, 2, 3],
   seed: [42, 73, 99, 121, 181],
+  intake: [12, 24, 36, 60],
+  bridge: [-1, 2, 5, 9],
+  wind: [-1, 0, 1],
 };
 const labels = [
   "Scenario",
@@ -33,15 +37,22 @@ const labels = [
   "Road crews",
   "Intake halt • T5",
   "Seed",
+  "Intake / turn",
+  "Bridge closure",
+  "Fire spread",
 ];
 const label = (k: string, v: number | string) =>
-  k === "slow"
-    ? v + "%"
-    : k === "severity"
-      ? ["Low", "Medium", "High"][+v - 1]
-      : k === "outage"
-        ? ["None", "Site A", "Site B", "Site C", "Site D"][+v + 1]
-        : v;
+  k === "bridge"
+    ? { [-1]: "None", 2: "West", 5: "Central", 9: "East" }[+v]
+    : k === "wind"
+      ? ["West", "Calm", "East"][+v + 1]
+      : k === "slow"
+        ? v + "%"
+        : k === "severity"
+          ? ["Low", "Medium", "High"][+v - 1]
+          : k === "outage"
+            ? ["None", "Site A", "Site B", "Site C", "Site D"][+v + 1]
+            : v;
 type Trial = ReturnType<typeof summary> & { seed: number; policy: Policy };
 function exportCSV(c: Settings, data: Trial[]) {
   const rows = data.map((d) => ({ ...c, ...d }));
@@ -149,13 +160,31 @@ function Batch({ cfg }: { cfg: Settings }) {
 }
 export default function Lab() {
   const [cfg, set] = useState(defaults),
+    [focus, select] = useState(-1),
+    [zoom, magnify] = useState(1),
+    [home, recenter] = useState(0),
+    [layer, layers] = useState(true),
+    [wide, expand] = useState(false),
     [t, time] = useState(4),
     [playing, play] = useState(false),
     [index, choose] = useState(0),
-    [angle, rotate] = useState(23),
+    [angle, rotate] = useState(14),
     [top, flat] = useState(false),
     [forecast, show] = useState(false),
     [speed, rate] = useState(1);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") expand(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  function fit() {
+    magnify(1);
+    rotate(14);
+    recenter((v) => v + 1);
+    flat(false);
+  }
   const runs = useMemo(() => policies.map((p) => simulate(cfg, p)), [cfg]);
   const totals = runs.map((r, i) => ({
     seed: cfg.seed,
@@ -183,10 +212,10 @@ export default function Lab() {
     <main className="lab">
       <header>
         <b>
-          <span className="logo">◈</span> Relay <em>4.0</em>
+          <span className="logo">◈</span> Relay <em>4.1</em>
         </b>
         <span>Adaptive Disaster Response System</span>
-        <small>SYNTHETIC CITY</small>
+        <small>PORT MERIDIAN　 /　 SIMULATION</small>
         <a
           href="#v3"
           onClick={(e) => {
@@ -206,7 +235,9 @@ export default function Lab() {
               set(defaults);
               seek(0);
               choose(0);
-              rotate(23);
+              fit();
+              select(-1);
+              layers(true);
               flat(false);
               show(false);
               rate(1);
@@ -222,6 +253,7 @@ export default function Lab() {
           <label key={k}>
             {labels[i]}
             <select
+              disabled={k === "wind" && cfg.hazard !== "Wildfire"}
               value={cfg[k]}
               onChange={(e) => {
                 play(false);
@@ -241,9 +273,11 @@ export default function Lab() {
         ))}
       </section>
       <div className="layout">
-        <section className="scene">
+        <section className={wide ? "scene wide" : "scene"}>
           <h2>
-            City view{" "}
+            <span>
+              Port Meridian <small> / CITY VIEW</small>
+            </span>
             <div className="tools">
               {policies.map((p, i) => (
                 <button
@@ -260,7 +294,12 @@ export default function Lab() {
             </div>
           </h2>
           <div className="stage">
-            <City
+            <Waterfront
+              zoom={zoom}
+              focus={focus}
+              select={select}
+              layer={layer}
+              reset={home}
               run={run}
               t={t}
               angle={angle}
@@ -270,10 +309,33 @@ export default function Lab() {
               playing={playing}
               duration={duration}
             />
+            <div className="zoomnav">
+              <button
+                aria-label="Zoom in"
+                disabled={zoom >= 4}
+                onClick={() => magnify(Math.min(4, zoom + 0.5))}
+              >
+                +
+              </button>
+              <button
+                aria-label="Zoom out"
+                disabled={zoom <= 1}
+                onClick={() => magnify(Math.max(1, zoom - 0.5))}
+              >
+                −
+              </button>
+              <button onClick={fit}>Fit</button>
+            </div>
             <div className="overlay">
               {cfg.hazard} · {forecast ? "Risk estimate +2" : "Current risk"}
             </div>
             <div className="view">
+              <button onClick={() => expand(!wide)}>
+                {wide ? "Exit" : "Expand"}
+              </button>
+              <button aria-pressed={layer} onClick={() => layers(!layer)}>
+                {layer ? "Hide flow" : "Show flow"}
+              </button>
               <button aria-pressed={top} onClick={() => flat(!top)}>
                 {top ? "3D view" : "Top view"}
               </button>
@@ -288,7 +350,8 @@ export default function Lab() {
             <span>━ Flow</span>
             <span>━ Crew</span>
             <span>┅ Closed</span>
-            <span>■ Hazard</span>
+            <span style={{ color: "#6dc9ff" }}>■ Flood</span>
+            <span style={{ color: "#ff9d5e" }}>■ Fire / debris</span>
             <label>
               Rotate{" "}
               <input
@@ -300,6 +363,42 @@ export default function Lab() {
               />
             </label>
           </div>
+          {focus >= 0 ? (
+            <div className="inspector">
+              <div className="pair">
+                <b>
+                  Junction {focus + 1}{" "}
+                  {sites.includes(focus)
+                    ? "· Site " + "ABCD"[sites.indexOf(focus)]
+                    : ""}
+                </b>
+                <button onClick={() => select(-1)}>Close</button>
+              </div>
+              <p>
+                {f.positions.filter((n) => n === focus).length} residents · Risk{" "}
+                {Math.round(f.risk[focus] * 100)}% · Two-turn estimate{" "}
+                {Math.round(f.prediction[focus] * 100)}%
+              </p>
+              <div className="routes">
+                {links.map(([a, b], k) => {
+                  if (a !== focus && b !== focus) return null;
+                  const r = f.roads[k];
+                  return (
+                    <button key={k} onClick={() => select(a === focus ? b : a)}>
+                      {roadType[k]} to {(a === focus ? b : a) + 1} ·{" "}
+                      {r.reason || r.flow + "/" + r.limit + " crossings"}
+                      {r.crew ? " · crew" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <p className="hint">
+              Drag to pan · Select a junction for road conditions · Red and
+              white vehicles are response crews.
+            </p>
+          )}
           <div className="transport">
             <button
               className="primary"
@@ -352,7 +451,9 @@ export default function Lab() {
                 ? "Flood and earthquake overlap. An aftershock hits at turn 7."
                 : cfg.hazard === "Earthquake"
                   ? "Shaking decays until the aftershock at turn 7."
-                  : "The hazard grows with severity and time."}
+                  : cfg.hazard === "Flood"
+                    ? "Flooding rises through turn 17, then recedes."
+                    : "Wind shifts the fire front. The river slows its spread."}
           </p>
         </section>
         <aside>
@@ -432,12 +533,18 @@ export default function Lab() {
             ))}
           </section>
           <section>
-            <h2>Shelter intake</h2>
+            <h2>
+              Shelter intake <small>{cfg.intake} / SITE / TURN</small>
+            </h2>
             {f.used.map((n, i) => (
               <div className="site" key={i}>
                 Site {"ABCD"[i]}{" "}
                 <span>
-                  {cfg.outage === i && t >= 5 ? "Halted · " : ""}
+                  {f.risk[sites[i]] >= 0.84
+                    ? "Hazard · "
+                    : cfg.outage === i && t >= 5
+                      ? "Halted · "
+                      : ""}
                   {n} / {cfg.beds}
                 </span>
                 <progress value={n} max={cfg.beds} />
@@ -452,7 +559,8 @@ export default function Lab() {
           {Object.entries({
             "Moving or arriving": f.moving,
             "Departure or rest delay": f.delayed,
-            "Road queue": f.queued,
+            "Road queue": f.roadQueue,
+            "Intake queue": f.intakeQueue,
             Isolated: f.isolated,
             "No bed": f.noBed,
           }).map(([label, n]) => (
@@ -462,6 +570,47 @@ export default function Lab() {
           ))}
         </section>
       )}
+      <section className="dispatch">
+        <h2>
+          Response crews <small>TURN {t}</small>
+        </h2>
+        {f.vehicles.length === 0 ? (
+          <p>Crews disabled for this run.</p>
+        ) : (
+          <div className="fleet">
+            {f.vehicles.map(({ node, to, job }, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  seek(t);
+                  select(node);
+                  document
+                    .querySelector(".stage")
+                    ?.scrollIntoView({ block: "center" });
+                }}
+              >
+                <b>
+                  Unit {i + 1} · J{node + 1}
+                </b>
+                <span>
+                  {job < 0
+                    ? "Standing by"
+                    : node === to
+                      ? "Managing flow · +9 slots"
+                      : "En route to J" + (to + 1)}
+                </span>
+                <small>
+                  {job < 0
+                    ? "No assigned road"
+                    : roadType[job] +
+                      " " +
+                      links[job].map((x) => x + 1).join("–")}
+                </small>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
       <section>
         <h2>
           End of simulation <small>TURN 30</small>
@@ -498,18 +647,19 @@ export default function Lab() {
         </div>
         <p>
           Exposure counts unsheltered person-turns at risk ≥ 0.5. Queue turns
-          count people held back by road limits each turn. A dash means the
-          target was missed.
+          count people held back by road or intake limits each turn. A dash
+          means the target was missed.
         </p>
         <details>
           <summary>How the model works</summary>
           <p>
             Each dot tracks one resident. Slower walkers rest for one turn after
-            moving. Residents leave at turns 0–3. Distance counts road segments.
-            Reactive adds current hazard and traffic costs. Forecast uses a
-            two-turn trend instead of current risk. All three obey actual
-            closures. Intake halts prevent new arrivals from turn 5 onward.
-            Reset starts at turn zero.
+            moving. Residents leave at turns 0–3. Distance uses street length.
+            Opposing streams reduce road capacity. Crews travel to busy roads
+            before adding capacity. Reactive adds current hazard and traffic
+            costs. Forecast uses a two-turn trend instead of current risk. All
+            three obey actual closures. Intake halts prevent new arrivals from
+            turn 5 onward. Reset starts at turn zero.
           </p>
         </details>
       </section>

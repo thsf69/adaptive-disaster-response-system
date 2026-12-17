@@ -94,3 +94,72 @@ test("halt and crew changes do not alter the initial population", () => {
   assert.ok(a.frames[5].used[0] > 0);
   assert.equal(a.frames[5].used[0], a.frames[30].used[0]);
 });
+
+test("the three river crossings are the only links between banks", () => {
+  const across = links.filter(([a, b]) => a < 48 && b >= 48);
+  assert.deepEqual(across, [
+    [38, 50],
+    [41, 53],
+    [45, 57],
+  ]);
+  for (const [a] of across) {
+    const k = links.findIndex(([n, m]) => n === a && m === a + 12);
+    const run = simulate({ ...defaults, bridge: a % 12 }, "Distance");
+    assert.ok(
+      run.frames.every((f) => f.roads[k].limit === 0 && f.roads[k].flow === 0),
+    );
+  }
+});
+
+test("mobile teams traverse open roads and only staff roads at their location", () => {
+  const run = simulate({ ...defaults, teams: 5 }, "Forecast");
+  let moved = 0,
+    staffed = 0;
+  for (const [t, f] of run.frames.slice(0, -1).entries()) {
+    const workers = new Set();
+    f.vehicles.forEach(({ node, to, job }, i) => {
+      assert.equal(to, run.frames[t + 1].vehicles[i].node);
+      if (node !== to) {
+        const k = links.findIndex(
+          (pair) => pair.includes(node) && pair.includes(to),
+        );
+        assert.ok(k >= 0 && f.roads[k].limit > 0);
+        moved++;
+      } else if (job >= 0) {
+        assert.ok(links[job].includes(node));
+        assert.ok(f.roads[job].crew);
+        assert.ok(!workers.has(job));
+        workers.add(job);
+        staffed++;
+      }
+    });
+    assert.equal(workers.size, f.roads.filter((r) => r.crew).length);
+  }
+  assert.ok(moved > 0 && staffed > 0);
+});
+
+test("admission and road queues are distinct under load", () => {
+  const run = simulate(
+    { ...defaults, population: 1800, intake: 12 },
+    "Reactive",
+  );
+  for (const [t, f] of run.frames.slice(1).entries()) {
+    f.used.forEach((used, i) => assert.ok(used - run.frames[t].used[i] <= 12));
+    assert.equal(f.queued, f.roadQueue + f.intakeQueue);
+  }
+  assert.ok(run.frames.some((f) => f.intakeQueue > 0 && f.roadQueue > 0));
+});
+test("wildfire responds to wind and river flooding recedes", () => {
+  const west = simulate(
+    { ...defaults, hazard: "Wildfire", wind: -1 },
+    "Distance",
+  );
+  const east = simulate(
+    { ...defaults, hazard: "Wildfire", wind: 1 },
+    "Distance",
+  );
+  assert.deepEqual(west.frames[0].risk, east.frames[0].risk);
+  assert.ok(west.frames[14].risk[61] > east.frames[14].risk[61]);
+  const flood = simulate({ ...defaults, hazard: "Flood" }, "Reactive");
+  assert.ok(flood.frames[17].risk[41] > flood.frames[30].risk[41]);
+});

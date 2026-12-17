@@ -209,3 +209,253 @@ header a {
     grid-template-columns: 1fr;
   }
 }
+.lab {
+  max-width: 1790px;
+  padding: 0 2.5% 20px;
+  font-family: Inter, system-ui, sans-serif;
+}
+.lab header {
+  height: 58px;
+}
+.lab h1 {
+  margin: 15px 0;
+  font-size: 26px;
+}
+.lab .controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+  background: #0e1b29;
+}
+.lab .controls label {
+  font-size: 11px;
+  font-weight: 500;
+}
+.lab .controls select {
+  font-size: 13px;
+}
+.lab .controls select:disabled {
+  opacity: 0.5;
+}
+.lab .layout {
+  grid-template-columns: minmax(0, 3fr) minmax(310px, 1fr);
+}
+.lab h2 small {
+  color: #93aabd;
+  font-size: 11px;
+}
+.harbor {
+  position: relative;
+  aspect-ratio: 1.57;
+  overflow: hidden;
+}
+.harbor canvas {
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.harbor canvas:active {
+  cursor: grabbing;
+}
+.lab .stage .siteTag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 5px 8px;
+  border: 2px solid white;
+  background: #006456;
+  box-shadow: 0 3px 10px #11283366;
+  font-weight: bold;
+  color: white;
+  line-height: 1;
+}
+.lab .stage .siteTag.halt {
+  background: #9a2c2c;
+}
+.lab .overlay,
+.lab .view button,
+.zoomnav button,
+.fallback {
+  background: #081625e8;
+  border: 1px solid #ffffff30;
+  box-shadow: 0 3px 9px #0b1f3222;
+  color: #fff;
+  padding: 7px 9px;
+  border-radius: 7px;
+}
+.lab .overlay {
+  top: 10px;
+  pointer-events: none;
+}
+.zoomnav {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.zoomnav button {
+  padding: 6px;
+  font-weight: 600;
+}
+.lab .view button[aria-pressed="true"] {
+  color: #70ffe4;
+}
+.lab .scene.wide {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  overflow: auto;
+  padding: 14px 3%;
+  border-radius: 0;
+}
+body:has(.scene.wide) {
+  overflow: hidden;
+}
+.wide .stage {
+  max-width: calc(116vh - 200px);
+  margin: auto;
+}
+.lab .inspector {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #35556a;
+  border-radius: 10px;
+  background: #0b1825;
+}
+.lab .inspector button {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.routes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lab .key {
+  gap: 6px;
+}
+.lab .key .pink {
+  color: #dcadfa;
+}
+.lab .scene .hint {
+  font-size: 12px;
+  color: #99afc5;
+}
+.lab .big {
+  font-size: 30px;
+}
+.lab .counts {
+  gap: 10px;
+}
+.lab .pair {
+  font-variant-numeric: tabular-nums;
+}
+.lab .scene .tools {
+  margin-left: auto;
+}
+@media (max-width: 1050px) {
+  .lab .layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .lab .view {
+    position: static;
+    justify-content: center;
+    padding: 6px;
+    flex-wrap: wrap;
+  }
+  .lab .view button,
+  .lab .overlay {
+    font-size: 10px;
+    padding: 5px;
+  }
+  .lab .overlay {
+    top: 3px;
+  }
+  .lab .stage .siteTag {
+    font-size: 11px;
+    padding: 3px 5px;
+  }
+  .lab .zoomnav {
+    flex-direction: row;
+    bottom: 44px;
+    right: 5px;
+  }
+  .zoomnav button {
+    padding: 4px 9px;
+  }
+  .lab .harbor {
+    aspect-ratio: 1.15;
+  }
+  .lab .controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lab .controls label {
+    min-width: 0;
+  }
+  .lab .controls select {
+    min-width: 0;
+    width: 100%;
+  }
+  .lab h1 {
+    font-size: 21px;
+  }
+  .lab .scene .tools {
+    margin-left: 0;
+  }
+  .lab .scene {
+    padding: 8px;
+  }
+  .wide .stage {
+    max-width: none;
+  }
+}
+.lab .key label {
+  flex: 0 0 138px;
+  min-width: 138px;
+}
+.fleet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+.fleet button {
+  display: grid;
+  text-align: left;
+  gap: 5px;
+}
+.fleet button span {
+  color: #a7c2dc;
+  font-size: 13px;
+}
+.fleet button small {
+  margin: 0;
+  letter-spacing: 0;
+}
+.lab .wide .stage {
+  max-width: min(100%, 124vh);
+}
+.lab .stage:has(.fallback) .zoomnav,
+.lab .stage:has(.fallback) .view button:nth-child(2),
+.lab .scene:has(.fallback) .hint {
+  display: none;
+}
+@media (max-width: 650px) {
+  .lab .key label {
+    flex-basis: 100%;
+  }
+  .lab .key input {
+    flex: 1;
+  }
+  .lab .stage .view {
+    position: static;
+  }
+  .lab .controls {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+  .lab .wide .stage {
+    max-width: none;
+  }
+}

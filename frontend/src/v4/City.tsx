@@ -104,6 +104,7 @@ function draw(
   }
   box(-0.52, -0.52, 12.04, 8.04, -0.19, "#0a1524", "#172e45", "#182c40");
   path(face(-0.52, -0.52, 12.04, 8.04, 0), "#132437", "#4d6885", 1.2);
+  path(face(-0.52, 3.15, 12.04, 0.7, 0), "#137da0");
   ctx.lineCap = "round";
   links.forEach(([u, v], k) => {
     const r = f.roads[k];
@@ -136,6 +137,7 @@ function draw(
   for (const [x, y, k] of [...buildings].sort(
     ([x, y], [u, v]) => depth(x, y) - depth(u, v),
   )) {
+    if (y === 3) continue;
     const n = x + 12 * y,
       v = (risk[n] + risk[n + 1] + risk[n + 12] + risk[n + 13]) / 4;
     const lot = (u: number, w: number, b: number, d: number, z: number) => {
