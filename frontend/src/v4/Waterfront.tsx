@@ -4,7 +4,8 @@ import { sites, links, xOf, zOf, nodes, type Run } from "./model";
 import { build } from "./district";
 import { City } from "./City";
 
-type Props = {
+import { drawOverlay, type MapState } from "./mapLayers";
+type Props = MapState & {
   reset: number;
   night: number;
   track: number;
@@ -37,6 +38,10 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     "Interactive river district. Select a street junction to inspect conditions.",
   );
   host.appendChild(canvas);
+  const overlay = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  overlay.classList.add("mapInk");
+  host.append(overlay);
+  let pick: ReturnType<typeof drawOverlay> | undefined;
   const camera = new T.OrthographicCamera(-7, 7, 5, -5, 0.1, 70);
   const district = build(scene);
   // Vertex alpha interpolates local flood intensity continuously between gauges.
@@ -183,7 +188,29 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    if (latest.mode !== "City") {
+      pick = drawOverlay(
+        overlay,
+        latest,
+        latest.run,
+        latest.t,
+        nodes.map((n) => {
+          const p = new T.Vector3(xOf(n), 0.035, zOf(n)).project(camera);
+          return [((p.x + 1) * width) / 2, ((1 - p.y) * height) / 2];
+        }),
+        width,
+        height,
+      );
+    } else if (pick) {
+      overlay.replaceChildren();
+      pick = undefined;
+    }
     tags.forEach((tag, i) => {
+      tag.classList.toggle(
+        "reinforced",
+        latest.plan.team === i && latest.t >= latest.plan.from,
+      );
+      tag.style.pointerEvents = latest.mode === "City" ? "auto" : "none";
       const n = sites[i],
         p = new T.Vector3(xOf(n), 0.18, zOf(n)).project(camera);
       tag.style.left = (p.x + 1) * 50 + "%";
@@ -363,6 +390,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       f = run.frames[t];
     const u = playing ? Math.min(1, (performance.now() - start) / duration) : 0;
     if (latest.track >= 0) cameraUpdate(u);
+    pick?.move(u);
     walkers.count =
       heads.count =
       cars.count =
@@ -590,6 +618,10 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     dragging = false;
     if (total > 6) return;
     const rect = canvas.getBoundingClientRect();
+    if (pick) {
+      pick.pick(e.clientX - rect.left, e.clientY - rect.top);
+      return;
+    }
     const ray = new T.Raycaster();
     ray.setFromCamera(
       new T.Vector2(

@@ -11,29 +11,24 @@ import {
 import { Waterfront } from "./Waterfront";
 import { links, roadType, sites } from "./model";
 import { download, report } from "./report";
+import { emptyPlan, type Plan } from "./model";
+import type { ViewMode } from "./mapLayers";
+import { PlanPanel, DistrictPanel, StudyFile } from "./Studio";
+import {
+  options,
+  settingsKeys as keys,
+  districts,
+  serializePlan,
+  siteName,
+  active,
+  street,
+} from "./planning";
 import "./lab.css";
+import "./studio.css";
 const colors = ["#60edd1", "#b8a3ff", "#ffcf7c"];
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number, total: number) =>
   total ? ((100 * n) / total).toFixed(1) + "%" : "—";
-const options = {
-  hazard: ["Flood", "Wildfire", "Earthquake", "Compound"],
-  severity: [1, 2, 3],
-  population: [600, 1200, 1800],
-  beds: [220, 340, 480],
-  slow: [0, 10, 25, 50],
-  teams: [0, 1, 3, 5],
-  outage: [-1, 0, 1, 2, 3],
-  seed: [42, 73, 99, 121, 181],
-  intake: [12, 24, 36, 60],
-  bridge: [-1, 2, 5, 9],
-  wind: [-1, 0, 1],
-  weather: [0, 1, 2],
-  ambulances: [0, 2, 4, 6],
-  engines: [0, 1, 2, 4],
-  damage: [1, 0],
-  dispatch: [0, 1],
-};
 const labels = [
   "Scenario",
   "Severity",
@@ -70,17 +65,17 @@ const label = (k: string, v: number | string) =>
                 : k === "outage"
                   ? ["None", "Site A", "Site B", "Site C", "Site D"][+v + 1]
                   : v;
-const keys = Object.keys(options) as (keyof Settings)[];
+
 type Trial = ReturnType<typeof summary> & { seed: number; policy: Policy };
-function exportCSV(c: Settings, data: Trial[]) {
-  const rows = data.map((d) => ({ ...c, ...d }));
+function exportCSV(c: Settings, data: Trial[], plan: Plan) {
+  const rows = data.map((d) => ({ ...c, ...serializePlan(plan), ...d }));
   const text = [
     Object.keys(rows[0]).join(","),
     ...rows.map((r) => Object.values(r).join(",")),
   ].join("\n");
-  download("relay-v5-" + c.hazard + ".csv", "text/csv", text);
+  download("relay-v6-" + c.hazard + ".csv", "text/csv", text);
 }
-function Batch({ cfg }: { cfg: Settings }) {
+function Batch({ cfg, plan }: { cfg: Settings; plan: Plan }) {
   const [rows, set] = useState<Trial[]>([]),
     [busy, start] = useState(false);
   useEffect(() => {
@@ -95,7 +90,7 @@ function Batch({ cfg }: { cfg: Settings }) {
           data.push({
             policy,
             seed,
-            ...summary(simulate({ ...cfg, seed }, policy)),
+            ...summary(simulate({ ...cfg, seed }, policy, undefined, plan)),
           });
         set([...data]);
       }
@@ -105,7 +100,7 @@ function Batch({ cfg }: { cfg: Settings }) {
     return () => {
       cancelled = true;
     };
-  }, [busy, cfg]);
+  }, [busy, cfg, plan]);
   return (
     <section>
       <h2>
@@ -165,7 +160,7 @@ function Batch({ cfg }: { cfg: Settings }) {
               </tbody>
             </table>
           </div>
-          <button onClick={() => exportCSV(cfg, rows)}>
+          <button onClick={() => exportCSV(cfg, rows, plan)}>
             Download 30 runs · CSV
           </button>
         </>
@@ -175,6 +170,10 @@ function Batch({ cfg }: { cfg: Settings }) {
 }
 export default function Lab() {
   const [cfg, set] = useState(defaults),
+    [plan, assign] = useState<Plan>(emptyPlan),
+    [mode, view] = useState<ViewMode>("City"),
+    [edge, road] = useState(0),
+    [resident, trace] = useState(-1),
     [focus, select] = useState(-1),
     [track, follow] = useState(-1),
     [lighting, light] = useState(0),
@@ -204,7 +203,10 @@ export default function Lab() {
     recenter((v) => v + 1);
     flat(false);
   }
-  const runs = useMemo(() => policies.map((p) => simulate(cfg, p)), [cfg]);
+  const runs = useMemo(
+    () => policies.map((p) => simulate(cfg, p, undefined, plan)),
+    [cfg, plan],
+  );
   const totals = runs.map((r, i) => ({
     seed: cfg.seed,
     policy: policies[i],
@@ -223,6 +225,39 @@ export default function Lab() {
     const timer = setTimeout(() => time(t + 1), duration);
     return () => clearTimeout(timer);
   }, [playing, t, duration]);
+  const areas = useMemo(() => districts(run, t), [run, t]);
+  function pickArea(i: number) {
+    play(false);
+    let best = -1,
+      score = -2;
+    for (const id of areas[i].ids) {
+      const n = f.positions[id],
+        value = n === -1 ? -1 : f.risk[n];
+      if (value > score) {
+        best = id;
+        score = value;
+      }
+    }
+    trace(best);
+  }
+  function pickRoad(i: number) {
+    play(false);
+    road(i);
+  }
+  function update(next: Plan) {
+    play(false);
+    assign(next);
+  }
+  function changeView(next: ViewMode) {
+    play(false);
+    view(next);
+    select(-1);
+    trace(-1);
+    fit();
+    expand(false);
+    if (next === "Plan") flat(true);
+  }
+  const policy = policies[index];
   function seek(v: number) {
     play(false);
     time(v);
@@ -231,7 +266,7 @@ export default function Lab() {
     <main className="lab">
       <header>
         <b>
-          <span className="logo">◈</span> Relay <em>5.0</em>
+          <span className="logo">◈</span> Relay <em>6.0</em>
         </b>
         <span>Adaptive Disaster Response System</span>
         <small>PORT MERIDIAN　 /　 SIMULATION</small>
@@ -251,6 +286,10 @@ export default function Lab() {
         <div className="tools">
           <button
             onClick={() => {
+              assign(emptyPlan);
+              view("City");
+              road(0);
+              trace(-1);
               set(defaults);
               seek(0);
               choose(0);
@@ -266,13 +305,27 @@ export default function Lab() {
           >
             Reset
           </button>
-          <button onClick={() => exportCSV(cfg, totals)}>↓ Results CSV</button>
+          <StudyFile
+            {...{ cfg, plan, policy, t }}
+            load={(study) => {
+              changeView("Plan");
+              set(study.cfg);
+              assign(study.plan);
+              choose(policies.indexOf(study.policy));
+              seek(study.turn);
+              road(study.plan.closures[0]?.edge ?? 0);
+            }}
+          />
+          <button onClick={() => exportCSV(cfg, totals, plan)}>
+            ↓ Results CSV
+          </button>
           <button
             className="report"
             onClick={() =>
               report(
                 cfg,
                 runs,
+                plan,
                 keys.map(
                   (k, i) =>
                     labels[i] + " <strong>" + label(k, cfg[k]) + "</strong>",
@@ -315,6 +368,7 @@ export default function Lab() {
               onChange={(e) => {
                 play(false);
                 if (track >= 0) fit();
+                trace(-1);
                 set({
                   ...cfg,
                   [k]: k === "hazard" ? e.target.value : +e.target.value,
@@ -337,12 +391,24 @@ export default function Lab() {
           {advanced ? "Fewer settings −" : "All settings +"}
         </button>
       </section>
-      <div className="layout">
+      <div className={"layout workspace-" + mode}>
         <section className={wide ? "scene wide" : "scene"}>
           <h2>
-            <span>
-              Port Meridian <small> / CITY VIEW</small>
-            </span>
+            <nav className="views" aria-label="Studio views">
+              {(["City", "Plan", "Districts"] as const).map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={mode === name}
+                  onClick={() => changeView(name)}
+                >
+                  {["City view", "Road plan", "Districts"][i]}
+                  {name === "Plan" &&
+                  (plan.team >= 0 || plan.closures.length > 0) ? (
+                    <i />
+                  ) : null}
+                </button>
+              ))}
+            </nav>
             <div className="tools">
               {policies.map((p, i) => (
                 <button
@@ -405,6 +471,7 @@ export default function Lab() {
           </div>
           <div className="stage">
             <Waterfront
+              {...{ mode, plan, edge, areas, resident, pickRoad, pickArea }}
               night={
                 lighting === 0
                   ? Math.min(1, Math.max(0, (t - 8) / 14))
@@ -438,6 +505,25 @@ export default function Lab() {
                   : track - cfg.ambulances + 1}{" "}
                 · {f.responders[track].status}　×
               </button>
+            )}
+            {mode !== "City" && (
+              <div className="mapStatus">
+                {mode === "Plan"
+                  ? street(edge) +
+                    " · " +
+                    (f.roads[edge].reason || "Open") +
+                    "　/　" +
+                    plan.closures.filter((c) => active(c, t)).length +
+                    " scheduled now"
+                  : resident < 0
+                    ? "Select a district"
+                    : "Resident #" +
+                      (resident + 1) +
+                      " · " +
+                      (f.positions[resident] === -1
+                        ? "Sheltered"
+                        : "J" + (f.positions[resident] + 1))}
+              </div>
             )}
             <div className="zoomnav">
               <button
@@ -535,8 +621,11 @@ export default function Lab() {
             </div>
           ) : (
             <p className="hint">
-              Drag to pan · Select a junction to inspect roads · Choose a
-              vehicle below to follow it.
+              {mode === "City"
+                ? "Drag to pan · Select a junction to inspect roads · Choose a vehicle below to follow it."
+                : mode === "Plan"
+                  ? "Yellow shows the selected road. Orange dashes mark active closures and purple dashes mark upcoming closures."
+                  : "Select a district to trace a resident. The line follows the actual simulated route, including ambulance travel."}
             </p>
           )}
           <p>
@@ -552,11 +641,18 @@ export default function Lab() {
           </p>
           <div className="intakes">
             <h2>
-              Shelter intake <small>{cfg.intake} / SITE / TURN</small>
+              Shelter intake{" "}
+              <small>
+                {cfg.intake} / SITE / TURN{" "}
+                {plan.team >= 0
+                  ? " · " + siteName(plan.team) + " +12 FROM T" + plan.from
+                  : ""}
+              </small>
             </h2>
             {f.used.map((n, i) => (
               <div className="site" key={i}>
-                Site {"ABCD"[i]}{" "}
+                Site {"ABCD"[i]}
+                {f.allowance[i] > cfg.intake ? <em> +12</em> : " "}
                 <span>
                   {f.risk[sites[i]] >= 0.84
                     ? "Hazard · "
@@ -571,118 +667,156 @@ export default function Lab() {
           </div>
         </section>
         <aside>
-          <section>
-            <h2>
-              Residents <small>TURN {t}</small>
-            </h2>
-            <div className="big">
-              {num(f.sheltered)} <span>/ {num(cfg.population)} sheltered</span>
-            </div>
-            <progress max={cfg.population} value={f.sheltered} />
-            <div className="counts">
-              {Object.entries({
-                Outside: cfg.population - f.sheltered,
-                "At risk": f.atRisk,
-                "Closed roads": f.roads.filter((r) => !r.limit).length,
-                Exposure: num(f.exposure),
-              }).map(([name, n]) => (
-                <div key={name}>
-                  {name}
-                  <b>{n}</b>
+          {mode === "Plan" ? (
+            <PlanPanel
+              example={
+                keys.every((k) => cfg[k] === defaults[k]) &&
+                plan.closures.length === 0 &&
+                plan.team === -1 &&
+                plan.from === 0
+                  ? () => {
+                      seek(4);
+                      choose(0);
+                      road(0);
+                      settings(true);
+                      set({ ...defaults, intake: 12, population: 1800 });
+                      assign({
+                        ...emptyPlan,
+                        closures: [{ edge: 0, from: 4, until: 9 }],
+                      });
+                    }
+                  : null
+              }
+              {...{ cfg, plan, policy, t, update, edge, pickRoad, run, seek }}
+            />
+          ) : mode === "Districts" ? (
+            <DistrictPanel
+              {...{ areas, run, t, resident, trace, pickArea, seek }}
+            />
+          ) : (
+            <>
+              <section>
+                <h2>
+                  Residents <small>TURN {t}</small>
+                </h2>
+                <div className="big">
+                  {num(f.sheltered)}{" "}
+                  <span>/ {num(cfg.population)} sheltered</span>
                 </div>
-              ))}
-            </div>
-            <div className="pair">
-              Standard pace{" "}
-              <b>{pct(f.sheltered - f.slowSafe, cfg.population - slow)}</b>
-            </div>
-            <div className="pair">
-              Slower pace <b>{pct(f.slowSafe, slow)}</b>
-            </div>
-          </section>
-          <section>
-            <h2>
-              Field response{" "}
-              <small>
-                {label("weather", cfg.weather)} · {Math.round(f.rainfall * 100)}
-                %
-              </small>
-            </h2>
-            <div className="counts">
-              <div>
-                By ambulance<b>{f.assisted}</b>
-              </div>
-              <div>
-                On board
-                <b>
-                  {f.responders.reduce((n, v) => n + v.passengers.length, 0)}
-                </b>
-              </div>
-              <div>
-                Collapsed blocks<b>{f.damage.filter((v) => v === 1).length}</b>
-              </div>
-              <div>
-                Engines spraying
-                <b>
-                  {f.responders.filter((v) => v.status === "Spraying").length}
-                </b>
-              </div>
-            </div>
-            <div className="pair">
-              Debris closures
-              <b>{f.roads.filter((r) => r.reason === "Debris").length}</b>
-            </div>
-            <div className="pair">
-              Crew dispatch
-              <b>{cfg.teams ? label("dispatch", cfg.dispatch) : "Off"}</b>
-            </div>
-          </section>
-          <section>
-            <h2>Arrivals by policy</h2>
-            <svg viewBox="0 0 320 122" aria-label="Sheltered share by turn">
-              <path
-                d="M8 10H310M8 55H310M8 100H310"
-                stroke="#36495d"
-                strokeDasharray="4 4"
-              />
-              {runs.map((r, i) => (
-                <polyline
-                  key={i}
-                  points={r.frames
-                    .map((v) =>
-                      [
-                        8 + v.t * 10,
-                        100 - (90 * v.sheltered) / cfg.population,
-                      ].join(),
-                    )
-                    .join(" ")}
-                  fill="none"
-                  stroke={colors[i]}
-                  strokeWidth={i === index ? 3 : 1.8}
-                  strokeDasharray={["", "5 3", "2 4"][i]}
-                />
-              ))}
-              <path d={"M" + (8 + t * 10) + " 6v94"} stroke="white" />
-              {[0, 5, 10, 15, 20, 25, 30].map((v) => (
-                <text
-                  key={v}
-                  x={8 + v * 10}
-                  y="118"
-                  fill="#9ab3c8"
-                  fontSize="11"
-                  textAnchor="middle"
-                >
-                  {v}
-                </text>
-              ))}
-            </svg>
-            {runs.map((r, i) => (
-              <div className="pair" key={i}>
-                <span style={{ color: colors[i] }}>● {policies[i]}</span>
-                <b>{num(r.frames[t].sheltered)}</b>
-              </div>
-            ))}
-          </section>
+                <progress max={cfg.population} value={f.sheltered} />
+                <div className="counts">
+                  {Object.entries({
+                    Outside: cfg.population - f.sheltered,
+                    "At risk": f.atRisk,
+                    "Closed roads": f.roads.filter((r) => !r.limit).length,
+                    Exposure: num(f.exposure),
+                  }).map(([name, n]) => (
+                    <div key={name}>
+                      {name}
+                      <b>{n}</b>
+                    </div>
+                  ))}
+                </div>
+                <div className="pair">
+                  Standard pace{" "}
+                  <b>{pct(f.sheltered - f.slowSafe, cfg.population - slow)}</b>
+                </div>
+                <div className="pair">
+                  Slower pace <b>{pct(f.slowSafe, slow)}</b>
+                </div>
+              </section>
+              <section>
+                <h2>
+                  Field response{" "}
+                  <small>
+                    {label("weather", cfg.weather)} ·{" "}
+                    {Math.round(f.rainfall * 100)}%
+                  </small>
+                </h2>
+                <div className="counts">
+                  <div>
+                    By ambulance<b>{f.assisted}</b>
+                  </div>
+                  <div>
+                    On board
+                    <b>
+                      {f.responders.reduce(
+                        (n, v) => n + v.passengers.length,
+                        0,
+                      )}
+                    </b>
+                  </div>
+                  <div>
+                    Collapsed blocks
+                    <b>{f.damage.filter((v) => v === 1).length}</b>
+                  </div>
+                  <div>
+                    Engines spraying
+                    <b>
+                      {
+                        f.responders.filter((v) => v.status === "Spraying")
+                          .length
+                      }
+                    </b>
+                  </div>
+                </div>
+                <div className="pair">
+                  Debris closures
+                  <b>{f.roads.filter((r) => r.reason === "Debris").length}</b>
+                </div>
+                <div className="pair">
+                  Crew dispatch
+                  <b>{cfg.teams ? label("dispatch", cfg.dispatch) : "Off"}</b>
+                </div>
+              </section>
+              <section>
+                <h2>Arrivals by policy</h2>
+                <svg viewBox="0 0 320 122" aria-label="Sheltered share by turn">
+                  <path
+                    d="M8 10H310M8 55H310M8 100H310"
+                    stroke="#36495d"
+                    strokeDasharray="4 4"
+                  />
+                  {runs.map((r, i) => (
+                    <polyline
+                      key={i}
+                      points={r.frames
+                        .map((v) =>
+                          [
+                            8 + v.t * 10,
+                            100 - (90 * v.sheltered) / cfg.population,
+                          ].join(),
+                        )
+                        .join(" ")}
+                      fill="none"
+                      stroke={colors[i]}
+                      strokeWidth={i === index ? 3 : 1.8}
+                      strokeDasharray={["", "5 3", "2 4"][i]}
+                    />
+                  ))}
+                  <path d={"M" + (8 + t * 10) + " 6v94"} stroke="white" />
+                  {[0, 5, 10, 15, 20, 25, 30].map((v) => (
+                    <text
+                      key={v}
+                      x={8 + v * 10}
+                      y="118"
+                      fill="#9ab3c8"
+                      fontSize="11"
+                      textAnchor="middle"
+                    >
+                      {v}
+                    </text>
+                  ))}
+                </svg>
+                {runs.map((r, i) => (
+                  <div className="pair" key={i}>
+                    <span style={{ color: colors[i] }}>● {policies[i]}</span>
+                    <b>{num(r.frames[t].sheltered)}</b>
+                  </div>
+                ))}
+              </section>
+            </>
+          )}
         </aside>
       </div>
       {t < 30 && (
@@ -716,6 +850,8 @@ export default function Lab() {
                 onClick={() => {
                   seek(t);
                   select(-1);
+                  view("City");
+                  trace(-1);
                   if (track === i) fit();
                   else {
                     follow(i);
@@ -756,6 +892,8 @@ export default function Lab() {
                 onClick={() => {
                   seek(t);
                   fit();
+                  view("City");
+                  trace(-1);
                   select(node);
                   document
                     .querySelector(".stage")
@@ -855,7 +993,7 @@ export default function Lab() {
           </p>
         </details>
       </section>
-      <Batch key={JSON.stringify(cfg)} cfg={cfg} />
+      <Batch key={JSON.stringify([cfg, plan])} cfg={cfg} plan={plan} />
       <footer>
         Research simulation · Fictional city and hazard dynamics · For
         experiments only, never emergency guidance.

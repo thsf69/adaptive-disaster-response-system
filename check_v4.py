@@ -1,4 +1,4 @@
-"""Playwright smoke test for a standalone V5 build or a local server."""
+"""Playwright smoke test for a standalone V6 build or a local server."""
 
 from pathlib import Path
 import csv, os, sys
@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.set_default_timeout(45000)
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v5.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v6.html").resolve().as_uri()
     )
     p.wait_for_selector("canvas")
     if os.getenv("BASIC_MAP"):

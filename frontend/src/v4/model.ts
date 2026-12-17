@@ -196,7 +196,16 @@ function updateQ(q: number[][], prev: Decision, future: number) {
   const row = q[prev.state];
   row[prev.action] += 0.075 * (prev.reward + 0.78 * future - row[prev.action]);
 }
-export function simulate(c: Settings, policy: Policy, trainer?: Training) {
+export type Closure = { edge: number; from: number; until: number };
+export type Plan = { closures: Closure[]; team: number; from: number };
+export const emptyPlan: Plan = { closures: [], team: -1, from: 0 };
+export const extraIntake = 12;
+export function simulate(
+  c: Settings,
+  policy: Policy,
+  trainer?: Training,
+  plan: Plan = emptyPlan,
+) {
   const people = population(c),
     used = sites.map(() => 0);
   let last = links.map(() => 0),
@@ -246,6 +255,11 @@ export function simulate(c: Settings, policy: Policy, trainer?: Training) {
       }
     // Two-turn trend from observations only. No future states enter planning.
     const prediction = risk.map((v, i) => clamp(v + 2 * (v - prev[i])));
+    const blocked = new Set(
+      plan.closures
+        .filter((x) => x.from <= t && t < x.until)
+        .map((x) => x.edge),
+    );
     const roads: Road[] = links.map(([a, b], k) => {
       const peak = Math.max(risk[a], risk[b]),
         ahead = Math.max(prediction[a], prediction[b]);
@@ -257,7 +271,9 @@ export function simulate(c: Settings, policy: Policy, trainer?: Training) {
           ? "Hazard"
           : isBridge(a, b) && a % 12 === c.bridge
             ? "Bridge shut"
-            : "";
+            : blocked.has(k)
+              ? "Scheduled"
+              : "";
       return {
         limit: reason
           ? 0
@@ -280,7 +296,11 @@ export function simulate(c: Settings, policy: Policy, trainer?: Training) {
     const free = sites.map((i, s) =>
       risk[i] >= 0.84 || (c.outage === s && t >= 5) ? 0 : c.beds - used[s],
     );
-    const slots = sites.map(() => c.intake);
+    const allowance = sites.map(
+      (_, i) =>
+        c.intake + (t >= plan.from && i === plan.team ? extraIntake : 0),
+    );
+    const slots = [...allowance];
     const routes = sites.map((i) => route(i, roads));
     const outside = people.filter((p) => p.arrived < 0);
     const positions = people.map((p) => (p.arrived < 0 ? p.node : -1));
@@ -290,6 +310,7 @@ export function simulate(c: Settings, policy: Policy, trainer?: Training) {
       prediction,
       roads,
       positions,
+      allowance,
       hazards,
       rainfall,
       damage: [...damage],

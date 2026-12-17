@@ -3,9 +3,35 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
-## Relay V5 · Port Meridian
+## Relay V6 · Port Meridian
 
-Port Meridian is a fictional waterfront district with 96 junctions, 163 street segments, three river bridges and four shelters. V5 runs locally in the browser. A standalone HTML build also contains the V3 replay lab. The server adds the original V3 Mesa model and optional PostgreSQL archive.
+Port Meridian is a fictional waterfront district with 96 junctions, 163 street segments, three river bridges and four shelters. V6 runs locally in the browser. A standalone HTML build also contains the V3 replay lab. The server adds the original V3 Mesa model and optional PostgreSQL archive.
+
+### V6 planning study
+
+Open **Road plan**, select **Load stress test**, then choose **Compare 5 placements**. The example is available from the default settings with an empty plan. Reset restores them. It uses Forecast routing, a compound disaster, 1,800 residents, 12 intake slots per site per turn, and a closure of J1–J2 for turns 4–8. The extra team can start at turn zero. Each candidate is evaluated on the same five population seeds, 42–46.
+
+| Placement | Mean sheltered | Mean exposure | Mean queue turns |
+| --- | ---: | ---: | ---: |
+| No team | 1185.6 | 1012.0 | 10740.4 |
+| Site A | 1205.0 | 1022.2 | 9347.6 |
+| Site B | 1187.4 | 1011.8 | 10035.0 |
+| Site C | 1204.4 | 1012.6 | 9324.4 |
+| Site D | 1191.2 | 1013.4 | 9394.2 |
+
+Site A sheltered 19.4 more people on average than no team and added 10.2 exposure person-turns. Site B had the lowest mean exposure by a small margin. Site C had the shortest overall queues. These are descriptive results for this example. Five seeds do not establish statistical significance.
+
+The placement tool directly simulates all five choices. Select **Most sheltered** or **Least exposure**. Ties use the other metric, then fewer queue turns, then no team followed by sites A–D. The team adds 12 admission slots per turn at one location from its selected start turn. It adds no beds and cannot override a halt or hazard closure. Apply a choice to all three routing policies or download the 25 individual rows. The comparison uses the selected routing policy and keeps scheduled closures fixed. Switching the scenario, start, policy or closures invalidates the ranking.
+
+**Plan impact** uses just the selected population seed and policy. It compares the whole plan, including scheduled closures, to the same scenario with no scheduled closures and no extra team. It retains the original bridge, hazard and outage settings. This baseline answers a different question from the placement comparison.
+
+### Edit, replay and share
+
+- Pick any street on the map or use the road list. The selected turn is the start. Close it for 1, 3, 5 or 10 turns or until the simulation ends. A scheduled closure blocks pedestrians and all responder travel in both directions. Existing hazards, bridge closures or debris can keep it closed after expiry. Use the schedule to revisit or remove an edit. Changes recompute the complete replay deterministically.
+- The interface displays inclusive turn ranges. Internally each interval includes `from` and excludes `until`. Movement takes place at turns 0–29. A maximum of 24 scheduled closures is supported. Overlapping intervals on a single road are rejected. Adjacent intervals are allowed.
+- **Districts** groups residents by their starting junction in six groups of four columns by four rows. Counts stay with the home district throughout travel. Risk is measured at current locations. Click a district for the highest-risk resident still outside, if any. Pick a resident by ID or click a step to jump to that turn. The route is a trace of simulated movements through admission or turn 30. The dashed section shows subsequent steps in this replay and is never used by the controller.
+- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals and intake team. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
+- The studio and the V3 replay are available in the portable HTML. The Python backend and database archive are separate and only used by the server version of V3.
 
 ### Try the studio
 
@@ -60,11 +86,11 @@ Default compound scenario, 1,200 residents, 340 beds per site, 36 intake slots, 
 
 Reactive had the highest mean admissions and the lowest mean exposure and waiting in this sample. All three policies reached 90% on every seed. These ten runs cannot establish a universal winner.
 
-### Build and test V5
+### Build and test V6
 
-With Node 24, run `npm ci`, `node --test model.test.mjs` and `npm run build` in `frontend`. From the project root run `python standalone.py Relay-v5.html` to produce one portable file with both labs. Open it directly or serve that file statically. The standalone marker keeps V3 in local replay mode even over HTTPS. For the FastAPI backend, serve the regular build as described below.
+With Node 24, run `npm ci`, `node --test model.test.mjs planning.test.mjs` and `npm run build` in `frontend`. From the project root run `python standalone.py Relay-v6.html` to produce one portable file with both labs. Open it directly or serve that file statically. The standalone marker keeps V3 in local replay mode even over HTTPS. For the FastAPI backend, serve the regular build as described below.
 
-For browser checks install Python Playwright and Chromium, then run `python check_v4.py` and `python check_dashboard.py` from the root with the standalone file present. The first script covers the current studio and the second covers V3. Set `CHROMIUM` for a custom executable, or `BASIC_MAP=1` to force the studio fallback. Each script also accepts a server URL.
+For browser checks install Python Playwright and Chromium, then run `python check_v4.py`, `python check_planner.py` and `python check_dashboard.py` from the root with the standalone file present. The scripts cover the city, V6 planning workflows and V3 respectively. Set `CHROMIUM` for a custom executable, or `BASIC_MAP=1` to force the studio fallback. Each script also accepts a server URL.
 
 ### Start locally
 
@@ -126,6 +152,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v5.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v6.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

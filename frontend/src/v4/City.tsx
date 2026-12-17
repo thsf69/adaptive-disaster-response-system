@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { links, sites, type Run } from "./model";
+import { drawOverlay, type MapState } from "./mapLayers";
+import { links, sites, nodes, type Run } from "./model";
 
 type V = [number, number, number];
 const base = (n: number): V => [n % 12, Math.floor(n / 12), 0];
@@ -244,6 +245,7 @@ function draw(
     ctx.font = "bold 19px Arial";
     ctx.fillText(closed ? "×" : "ABCD"[i], x, y - 25);
   });
+  return nodes.map((n) => p(base(n)));
 }
 export function City({
   run,
@@ -255,7 +257,8 @@ export function City({
   playing,
   duration,
   track,
-}: {
+  ...map
+}: MapState & {
   run: Run;
   t: number;
   angle: number;
@@ -266,28 +269,81 @@ export function City({
   duration: number;
   track: number;
 }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null),
+    ink = useRef<SVGSVGElement>(null);
+  const handler = useRef<ReturnType<typeof drawOverlay> | null>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     let id = 0;
     const start = performance.now();
+    let refresh = true;
     function render() {
       const progress = playing
         ? Math.min((performance.now() - start) / duration, 1)
         : 0;
-      draw(ctx, run, t, progress, angle, top, forecast, off, track);
+      const pts = draw(ctx, run, t, progress, angle, top, forecast, off, track);
+      if (map.mode !== "City" && ink.current) {
+        if (refresh) {
+          refresh = false;
+          const w = ref.current!.clientWidth,
+            h = ref.current!.clientHeight;
+          handler.current = drawOverlay(
+            ink.current,
+            map,
+            run,
+            t,
+            pts.map(([x, y]) => [(x * w) / 960, (y * h) / 606]),
+            w,
+            h,
+          );
+        }
+        handler.current?.move(progress);
+      } else if (ink.current && handler.current) {
+        ink.current.replaceChildren();
+        handler.current = null;
+      }
       if (playing && progress < 1) id = requestAnimationFrame(render);
     }
     render();
-    return () => cancelAnimationFrame(id);
-  }, [run, t, angle, top, forecast, off, playing, duration, track]);
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(id);
+      refresh = true;
+      render();
+    });
+    observer.observe(ref.current!);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(id);
+    };
+  }, [
+    run,
+    t,
+    angle,
+    top,
+    forecast,
+    off,
+    playing,
+    duration,
+    track,
+    map.mode,
+    map.edge,
+    map.resident,
+    map.plan,
+    map.areas,
+  ]);
   return (
-    <canvas
-      aria-label="City with animated residents, hazard intensity and road status"
-      ref={ref}
-      width={1920}
-      height={1212}
-    />
+    <div className="basicCity">
+      <canvas
+        onClick={(e) =>
+          handler.current?.pick(e.nativeEvent.offsetX, e.nativeEvent.offsetY)
+        }
+        aria-label="City with animated residents, hazard intensity and road status"
+        ref={ref}
+        width={1920}
+        height={1212}
+      />
+      <svg className="mapInk" ref={ink} />
+    </div>
   );
 }

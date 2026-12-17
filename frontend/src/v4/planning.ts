@@ -1,0 +1,214 @@
+import {
+  links,
+  simulate,
+  summary,
+  turns,
+  sites,
+  type Plan,
+  type Run,
+  type Settings,
+  type Policy,
+  type Closure,
+  policies,
+} from "./model.ts";
+
+export const names = [
+  "West End",
+  "Midtown",
+  "East Heights",
+  "Harbor West",
+  "Southbank",
+  "Docklands",
+];
+export const districtOf = (n: number) =>
+  Math.floor((n % 12) / 4) + (n >= 48 ? 3 : 0);
+export const siteName = (i: number) =>
+  i < 0 ? "No team" : "Site " + "ABCD"[i];
+export const street = (k: number) =>
+  links[k].map((n) => "J" + (n + 1)).join("–");
+export const active = (x: Closure, t: number) => x.from <= t && t < x.until;
+export const overlaps = (a: Closure, b: Closure) =>
+  a.edge === b.edge && a.from < b.until && b.from < a.until;
+export const closureName = (x: Closure) =>
+  street(x.edge) +
+  " · T" +
+  x.from +
+  (x.until === x.from + 1 ? "" : "–" + (x.until - 1));
+export const serializePlan = (plan: Plan) => ({
+  team: siteName(plan.team),
+  teamStart: plan.team < 0 ? "" : plan.from,
+  scheduledClosures: plan.closures.map(closureName).join(" | "),
+});
+
+export function districts(run: Run, t: number) {
+  const f = run.frames[t];
+  const rows = names.map((name, id) => ({
+    id,
+    name,
+    total: 0,
+    outside: 0,
+    slow: 0,
+    atRisk: 0,
+    sheltered: 0,
+    ids: [] as number[],
+  }));
+  for (const p of run.people) {
+    const row = rows[districtOf(p.home)],
+      pos = f.positions[p.id];
+    row.total++;
+    row.ids.push(p.id);
+    if (pos === -1) row.sheltered++;
+    else {
+      row.outside++;
+      if (p.slow) row.slow++;
+      if (f.risk[pos] >= 0.5) row.atRisk++;
+    }
+  }
+  return rows;
+}
+export type District = ReturnType<typeof districts>[number];
+export function residentPath(run: Run, id: number) {
+  const person = run.people[id];
+  const path: number[] = [];
+  let exposure = 0,
+    riding = 0,
+    moves = 0;
+  for (const f of run.frames) {
+    const n = f.positions[id];
+    if (n < 0) {
+      path.push(person.node);
+      break;
+    }
+    path.push(n);
+    if (f.t < turns) {
+      if (f.risk[n] >= 0.5) exposure++;
+      if (f.riding[id] >= 0) riding++;
+    }
+  }
+  for (let i = 1; i < path.length; i++) if (path[i] !== path[i - 1]) moves++;
+  return {
+    path,
+    exposure,
+    riding,
+    moves,
+    site: person.arrived < 0 ? -1 : sites.indexOf(person.node),
+  };
+}
+export type Objective = "Sheltered" | "Exposure";
+export type Placement = {
+  team: number;
+  sheltered: number;
+  exposure: number;
+  queueTurns: number;
+};
+export function rank(rows: Placement[], goal: Objective) {
+  return [...rows].sort((a, b) => {
+    const shelter = b.sheltered - a.sheltered,
+      risk = a.exposure - b.exposure;
+    return (
+      (goal === "Sheltered" ? shelter || risk : risk || shelter) ||
+      a.queueTurns - b.queueTurns ||
+      a.team - b.team
+    );
+  });
+}
+// Yield between runs so the browser can paint progress and accept cancellations.
+export const sampleCount = 5;
+export function* evaluate(cfg: Settings, policy: Policy, plan: Plan) {
+  const totals = [-1, 0, 1, 2, 3].map((team) => ({
+    team,
+    sheltered: 0,
+    exposure: 0,
+    queueTurns: 0,
+  }));
+  for (let i = 0; i < sampleCount; i++) {
+    for (const row of totals) {
+      const { sheltered, exposure, queueTurns } = summary(
+        simulate({ ...cfg, seed: cfg.seed + i }, policy, undefined, {
+          ...plan,
+          team: row.team,
+        }),
+      );
+      row.sheltered += sheltered;
+      row.exposure += exposure;
+      row.queueTurns += queueTurns;
+      yield {
+        seed: cfg.seed + i,
+        team: row.team,
+        sheltered,
+        exposure,
+        queueTurns,
+      };
+    }
+  }
+  return totals.map((r) => ({
+    team: r.team,
+    sheltered: r.sheltered / sampleCount,
+    exposure: r.exposure / sampleCount,
+    queueTurns: r.queueTurns / sampleCount,
+  }));
+}
+export const options = {
+  hazard: ["Flood", "Wildfire", "Earthquake", "Compound"],
+  severity: [1, 2, 3],
+  population: [600, 1200, 1800],
+  beds: [220, 340, 480],
+  slow: [0, 10, 25, 50],
+  teams: [0, 1, 3, 5],
+  outage: [-1, 0, 1, 2, 3],
+  seed: [42, 73, 99, 121, 181],
+  intake: [12, 24, 36, 60],
+  bridge: [-1, 2, 5, 9],
+  wind: [-1, 0, 1],
+  weather: [0, 1, 2],
+  ambulances: [0, 2, 4, 6],
+  engines: [0, 1, 2, 4],
+  damage: [1, 0],
+  dispatch: [0, 1],
+} satisfies Record<keyof Settings, (string | number)[]>;
+export const settingsKeys = Object.keys(options) as (keyof Settings)[];
+export function parseStudy(text: string) {
+  const fail = (): never => {
+    throw new Error("Choose a valid Relay V6 plan.");
+  };
+  const ok = (x: number, range: number) =>
+    Number.isInteger(x) && x >= 0 && x < range;
+  if (text.length > 65536) fail();
+  const obj = JSON.parse(text);
+  if (
+    obj?.version !== 6 ||
+    !obj.cfg ||
+    !obj.plan ||
+    !policies.includes(obj.policy) ||
+    !ok(obj.turn, turns + 1)
+  )
+    fail();
+  const cfg = {} as Settings;
+  for (const k of settingsKeys) {
+    const v = obj.cfg[k];
+    if (!options[k].some((n) => n === v)) fail();
+    Object.assign(cfg, { [k]: v });
+  }
+  const { team, from, closures } = obj.plan;
+  if (
+    !(team === -1 || ok(team, sites.length)) ||
+    !ok(from, turns) ||
+    !Array.isArray(closures) ||
+    closures.length > 24
+  )
+    fail();
+  const plan: Plan = { team, from, closures: [] };
+  for (const x of closures) {
+    if (
+      !x ||
+      !ok(x.edge, links.length) ||
+      !ok(x.from, turns) ||
+      !ok(x.until, turns + 1) ||
+      x.until <= x.from ||
+      plan.closures.some((c) => overlaps(c, x))
+    )
+      fail();
+    plan.closures.push({ edge: x.edge, from: x.from, until: x.until });
+  }
+  return { cfg, plan, turn: obj.turn as number, policy: obj.policy as Policy };
+}
