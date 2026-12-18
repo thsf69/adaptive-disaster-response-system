@@ -81,6 +81,20 @@ export function build(scene: T.Scene, city: number) {
   const box = mass.add.bind(mass),
     trim = detail.add.bind(detail);
   const tree = (x: number, z: number, s = 0.075) => {
+    // Cluster the crown around an exposed trunk. Do not consume the lot RNG.
+    if (block >= 0)
+      for (const side of [-1, 1]) {
+        leaf.add(
+          x + side * s * 0.44,
+          0.064 + s * 0.78,
+          z + side * s * 0.2,
+          s * 0.56,
+          s * 0.69,
+          s * 0.48,
+          side < 0 ? "#307258" : "#679749",
+          x + side * z,
+        );
+      }
     trim(x, 0.079, z, 0.019, 0.133, 0.019, "#715445");
     leaf.add(
       x,
@@ -107,21 +121,17 @@ export function build(scene: T.Scene, city: number) {
       if (!bridges.some((i) => Math.abs(xs[i] - (j * 0.22 - 3.6)) < 0.17))
         tree(j * 0.22 - 3.6, 3.55 + bank * 0.56, 0.055 + rnd() * 0.026);
   }
-  for (let j = 0; j < 400; j++)
-    trim(
-      rnd() * 17 - 3,
-      -0.127,
-      3.55 + (rnd() - 0.5) * 0.8,
-      0.018 + rnd() * 0.18,
-      0.002,
-      0.005,
-      pick(["#65c5c8", "#3794b0", "#3aa2b2"]),
-    );
+  // Preserve the district layout formerly seeded after 400 water strokes.
+  for (let j = 0; j < 1600; j++) rnd();
   for (let j = 0; j < 5; j++) {
     const x = [0.24, 1.55, 4.38, 7.73, 10.9][j],
       z = 3.55 + (j % 2 ? 0.21 : -0.21);
     box(x, -0.106, z, 0.31, 0.045, 0.089, "#d9e3de");
     box(x, -0.064, z, 0.16, 0.049, 0.07, "#f6ede0");
+    trim(x + 0.037, 0.021, z, 0.007, 0.135, 0.007, "#25334a");
+    trim(x + 0.012, 0.068, z, 0.052, 0.029, 0.006, "#f28f46");
+    for (const side of [-1, 1])
+      trim(x, -0.064, z + side * 0.036, 0.108, 0.024, 0.004, "#14546e");
     trim(x, -0.035, z, 0.11, 0.014, 0.065, "#b85032");
   }
   const homes = ["#ecc6a1", "#ebe2ce", "#dcd4bf", "#e6ede8", "#ccac92"];
@@ -138,6 +148,21 @@ export function build(scene: T.Scene, city: number) {
       pick(["#b65436", "#d27a50", "#993f36", "#647286", "#e69562"]),
       Math.PI / 4,
     );
+    if (block >= 0) {
+      trim(x, 0.062, z + d * 0.5, 0.036, 0.082, 0.011, "#735343");
+      trim(x, 0.108, z + d * 0.5 + 0.009, 0.064, 0.008, 0.029, "#faefd6");
+      trim(x, 0.026, z + d * 0.5 + 0.013, 0.065, 0.012, 0.042, "#aaa99c");
+      for (const side of [-1, 1])
+        trim(
+          x + 0.5 * w * side,
+          h * 0.54 + 0.022,
+          z,
+          0.01,
+          0.046,
+          d * 0.36,
+          "#43647b",
+        );
+    }
     if ((x * 173) % 1 < 0.66)
       glow(x + w * 0.27, 0.02 + h * 0.5, z + d * 0.5, 0.04, 0.034, 0.011);
     trim(x + w * 0.27, h + 0.069, z, 0.027, 0.08, 0.027, "#b89a80");
@@ -204,6 +229,91 @@ export function build(scene: T.Scene, city: number) {
     trim(x, h + 0.039, z, w * 0.86, 0.008, d * 0.86, "#7b8589");
     box(x + w * 0.14, h + 0.072, z, w * 0.38, 0.068, d * 0.38, "#ccd2cd");
     trim(x - w * 0.24, h + 0.057, z - d * 0.22, 0.054, 0.039, 0.075, "#e0e7df");
+    if (block >= 0) {
+      // Recessed entrances, a street canopy, roof services and solar collectors.
+      trim(x, 0.065, z + d * 0.5, w * 0.37, 0.09, 0.014, "#244051");
+      trim(
+        x,
+        0.116,
+        z + d * 0.5 + 0.006,
+        w * 0.48,
+        0.012,
+        0.051,
+        glass ? "#47878e" : "#d8b571",
+      );
+      for (const side of [-1, 1]) {
+        trim(
+          x + side * w * 0.17,
+          0.068,
+          z + d * 0.5 + 0.021,
+          0.012,
+          0.094,
+          0.012,
+          "#d6e3de",
+        );
+        trim(
+          x + side * w * 0.36,
+          0.064,
+          z + d * 0.5,
+          w * 0.22,
+          0.057,
+          0.012,
+          glass ? "#183e55" : "#3e5564",
+        );
+        trim(
+          x + side * w * 0.46,
+          h + 0.057,
+          z,
+          0.012,
+          0.04,
+          d * 0.91,
+          "#c8d3d4",
+        );
+      }
+      for (let j = 0; j < 4; j++)
+        trim(
+          x - w * 0.26,
+          h + 0.061,
+          z + d * (0.085 * j - 0.045),
+          w * 0.29,
+          0.013,
+          d * 0.073,
+          "#244c69",
+        );
+      if (glass) {
+        for (const side of [-1, 1])
+          trim(
+            x + side * w * 0.41,
+            h * 0.52,
+            z + d * 0.502,
+            0.015,
+            h * 0.94,
+            0.017,
+            "#98dce6",
+          );
+        trim(x, h + 0.117, z, w * 0.65, 0.022, d * 0.61, "#77aaba");
+      } else
+        for (let j = 1; j < levels; j += 2) {
+          trim(
+            x,
+            0.052 + j * 0.085,
+            z + d * 0.5,
+            w * 0.61,
+            0.013,
+            0.047,
+            "#d9d0bb",
+          );
+          trim(
+            x,
+            0.075 + j * 0.085,
+            z + d * 0.5 + 0.021,
+            w * 0.61,
+            0.029,
+            0.004,
+            "#859fa4",
+          );
+        }
+    }
     if (levels > 9) trim(x, h + 0.197, z, 0.01, 0.27, 0.01, "#36434a");
   }
   // Context outside the simulated district is decorative only.
@@ -269,6 +379,58 @@ export function build(scene: T.Scene, city: number) {
           d * 0.43,
           wall,
         );
+        // Side wing and main entrance face the approach from the river.
+        for (let floor = 0; floor < (clinic ? 3 : 2); floor++) {
+          const level = 0.071 + floor * 0.094;
+          trim(
+            x - w * 0.25,
+            level,
+            z + d * 0.18,
+            w * 0.371,
+            0.041,
+            d * 0.442,
+            "#427184",
+          );
+          trim(
+            x - w * 0.25,
+            level - 0.023,
+            z + d * 0.18,
+            w * 0.389,
+            0.011,
+            d * 0.457,
+            "#baccce",
+          );
+          trim(x, level, front, w * 0.867, 0.042, d * 0.389, "#416174");
+          glow(x - w * 0.35, level, z + d * 0.403, w * 0.085, 0.033, 0.008);
+        }
+        trim(
+          x - w * 0.25,
+          0.025 + height * 0.76,
+          z + d * 0.18,
+          w * 0.387,
+          0.013,
+          d * 0.467,
+          "#c3cecc",
+        );
+        trim(
+          x - w * 0.25,
+          0.053 + height * 0.76,
+          z + d * 0.18,
+          w * 0.21,
+          0.048,
+          d * 0.18,
+          "#8a9ca5",
+        );
+        for (const side of [-1, 1])
+          trim(
+            x - w * 0.25 + side * 0.044,
+            0.08 + height * 0.76,
+            z + d * 0.18,
+            0.055,
+            0.01,
+            0.062,
+            "#476575",
+          );
         for (let j = 0; j < (clinic ? 4 : 2); j++) {
           for (const side of [-1, 1]) {
             const face = front + side * d * 0.211;
@@ -296,6 +458,39 @@ export function build(scene: T.Scene, city: number) {
           }
         }
         if (clinic) {
+          // Covered hospital entrance, unmistakable when seen from the street.
+          trim(x, 0.078, front - d * 0.21, w * 0.27, 0.114, 0.025, "#1a566d");
+          trim(
+            x,
+            0.139,
+            front - d * 0.265,
+            w * 0.4,
+            0.017,
+            d * 0.14,
+            "#12878c",
+          );
+          for (const side of [-1, 1])
+            trim(
+              x + w * 0.18 * side,
+              0.081,
+              front - d * 0.325,
+              0.015,
+              0.122,
+              0.015,
+              "#ededdb",
+            );
+          trim(x, 0.31, front - d * 0.222, 0.125, 0.125, 0.018, "#fff8e9");
+          for (const j of [0, 1])
+            trim(
+              x,
+              0.31,
+              front - d * 0.222 - 0.011,
+              j ? 0.025 : 0.092,
+              j ? 0.092 : 0.025,
+              0.007,
+              "#d92433",
+            );
+
           box(x, 0.47, front, w * 0.88, 0.02, d * 0.44, "#f4f6f1");
           for (const k of [0, 1])
             trim(
@@ -359,6 +554,39 @@ export function build(scene: T.Scene, city: number) {
           tree(x + w * 0.45, z + 0.02);
         }
       } else if (use === "Industry") {
+        // Steel gantry above the container yard.
+        for (const sign of [-1, 1]) {
+          trim(
+            x + sign * 0.43 * w,
+            0.211,
+            z + 0.32 * d,
+            0.023,
+            0.38,
+            0.029,
+            "#ff983e",
+          );
+          trim(
+            x + sign * 0.43 * w,
+            0.046,
+            z + 0.32 * d,
+            0.048,
+            0.064,
+            0.15,
+            "#2e4654",
+          );
+        }
+        trim(x, 0.395, z + 0.32 * d, w * 0.94, 0.036, 0.042, "#e68a3b");
+        trim(x + 0.17 * w, 0.358, z + 0.32 * d, 0.09, 0.077, 0.069, "#f0bf62");
+        trim(
+          x + 0.17 * w,
+          0.365,
+          z + 0.32 * d + 0.036,
+          0.072,
+          0.041,
+          0.006,
+          "#29566d",
+        );
+        trim(x, 0.332, z + 0.32 * d, 0.008, 0.102, 0.008, "#383c44");
         box(x, 0.03, z, w, 0.021, d, "#91999d");
         for (const side of [-1, 1]) {
           const px = x + w * 0.21 * side;
@@ -416,6 +644,53 @@ export function build(scene: T.Scene, city: number) {
         box(x, 0.025, z, w * 0.9, 0.01, d * 0.91, "#f4f1d3");
         trim(x, 0.035, z, w * 0.88, 0.012, d * 0.88, "#439259");
         trim(x, 0.043, z, w * 0.88, 0.005, 0.013, "#f4f1d3");
+        for (const s of [-1, 1]) {
+          for (let i = -1; i <= 1; i++) {
+            trim(
+              x + w * 0.47 * s,
+              0.079,
+              z + d * 0.285 * i,
+              0.023,
+              0.118,
+              0.024,
+              "#44565c",
+            );
+            glow(
+              x + w * 0.47 * s,
+              0.133,
+              z + d * 0.285 * i,
+              0.026,
+              0.026,
+              0.081,
+            );
+          }
+          trim(x + w * 0.379 * s, 0.043, z, 0.01, 0.004, d * 0.81, "#e4edce");
+          trim(x, 0.043, z + d * 0.4 * s, w * 0.76, 0.004, 0.01, "#e4edce");
+          trim(x, 0.044, z + d * 0.29 * s, 0.226, 0.005, 0.009, "#e4edce");
+          for (const side of [-1, 1])
+            trim(
+              x + 0.11 * side,
+              0.044,
+              z + d * 0.35 * s,
+              0.008,
+              0.005,
+              d * 0.113,
+              "#e4edce",
+            );
+        }
+        for (let q = 0; q < 20; q++) {
+          const phi = (q * Math.PI) / 10;
+          trim(
+            x + 0.069 * Math.cos(phi),
+            0.045,
+            z + 0.069 * Math.sin(phi),
+            0.009,
+            0.005,
+            0.023,
+            "#fafcf4",
+            -phi,
+          );
+        }
         for (const s of [-1, 1])
           box(x, 0.055, z + s * d * 0.435, 0.15, 0.05, 0.024, "#fafafa");
       } else if (i < 3 || (j >= 5 && i < 8) || i === 10) {
@@ -502,6 +777,33 @@ export function build(scene: T.Scene, city: number) {
       }
       return;
     }
+    if (!bridge)
+      for (const side of [-1, 1]) {
+        strip(
+          0,
+          side * (w / 2 + 0.018),
+          length - 0.215,
+          0.036,
+          0.012,
+          0.013,
+          "#c4c4b8",
+        );
+        if (roadType[k] === "Avenue" && (k + side) % 5 === 0) {
+          for (const u of [-0.081, 0.081])
+            strip(u, side * 0.108, 0.009, 0.009, 0.067, 0.111, "#384e59");
+          strip(0, side * 0.112, 0.204, 0.062, 0.128, 0.013, "#2c8b93");
+          strip(0, side * 0.115, 0.161, 0.034, 0.049, 0.013, "#966e4a");
+          strip(0, side * 0.132, 0.161, 0.008, 0.072, 0.03, "#876449");
+          glow(
+            x + (horizontal ? 0 : side * 0.108),
+            0.118,
+            z + (horizontal ? side * 0.108 : 0),
+            0.015,
+            0.01,
+            0.015,
+          );
+        }
+      }
     strip(0, 0, length + 0.013, w, 0.005, 0.012, road);
     for (let m = -3; m <= 3; m++)
       strip(
@@ -534,6 +836,11 @@ export function build(scene: T.Scene, city: number) {
           "#e2e5de",
         );
       if (bridge) {
+        for (let j = -6; j <= 6; j++) {
+          strip(j * 0.079, side * 0.096, 0.006, 0.007, 0.052, 0.067, "#dae3da");
+          if (j % 3 === 0)
+            glow(x + side * 0.096, 0.091, z + j * 0.079, 0.014, 0.015, 0.014);
+        }
         if (a % 12 === 5) {
           // Twin pylons and stay cables on the central crossing.
           const red = "#e75d36";
@@ -614,15 +921,22 @@ export function build(scene: T.Scene, city: number) {
       .set("#ffeed4")
       .lerp(new T.Color("#ff9654"), Math.sin(night * Math.PI))
       .lerp(new T.Color("#94bfff"), night);
-    key.intensity = (2.2 - 1.88 * night) * (1 - 0.52 * rain);
+    const dusk = Math.sin(night * Math.PI);
+    key.position.set(-3, 12 - 6.8 * dusk, 8 - 12 * dusk);
+    key.intensity = (2.43 - 1.97 * night) * (1 - 0.46 * rain);
+    key.shadow.camera.far = 45;
+    key.shadow.camera.updateProjectionMatrix();
     sky.color.set("#f2fbff").lerp(new T.Color("#81b5fd"), night);
     sky.intensity = 1.66 - 1.12 * night;
     (scene.background as T.Color)
       .set("#aecad7")
       .lerp(new T.Color("#122441"), night);
-    scene.fog!.color.copy(scene.background as T.Color);
+    scene
+      .fog!.color.copy(scene.background as T.Color)
+      .lerp(new T.Color("#e6a075"), dusk * 0.45);
     windows.opacity = Math.min(1, night * 1.35);
     lamps.mesh.visible = night > 0;
+    const shifted = lastLight !== night;
     let changed = false;
     for (const group of ranges) {
       const stage = damage[group.b] === 1 ? 2 : damage[group.b] > 0.28 ? 1 : 0;
@@ -661,7 +975,7 @@ export function build(scene: T.Scene, city: number) {
       lamps.mesh.instanceColor!.needsUpdate = true;
     }
     lastLight = night;
-    return changed;
+    return changed || shifted;
   };
 }
 function lightDistrict(scene: T.Scene) {

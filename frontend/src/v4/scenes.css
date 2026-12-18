@@ -1,0 +1,133 @@
+.lab .readout7[hidden] {
+  display: none;
+}
+.viewfinder10 {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  color: #eefaff;
+  border: 1px solid #ffffff35;
+  background: rgba(8, 21, 32, 0.93);
+  border-radius: 10px;
+  box-shadow: 0 3px 15px #0a132c35;
+  backdrop-filter: blur(12px);
+  max-width: calc(100% - 28px);
+}
+.viewfinder10 label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.lab .viewfinder10 select {
+  cursor: pointer;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0 23px 0 29px;
+  height: 31px;
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 6px;
+}
+.lab .viewfinder10 option {
+  background: #14222d;
+  color: #f0f8ff;
+}
+.lab .viewfinder10 label svg {
+  width: 15px;
+  height: 15px;
+  left: 8px;
+  color: #8cecd5;
+  position: absolute;
+  pointer-events: none;
+}
+.lab .viewfinder10 label svg:last-child {
+  width: 12px;
+  right: 6px;
+  left: auto;
+  color: inherit;
+}
+.lab .viewfinder10 .light10 svg:first-child {
+  color: #ffe09a;
+}
+.lab .viewfinder10 .shot10 {
+  color: #a1f2db;
+  background: #19413f;
+}
+.lab .viewfinder10 button {
+  background: transparent;
+  padding: 7px 6px;
+  border: 0;
+  color: #d2e0ed;
+  display: flex;
+}
+.lab .viewfinder10 button:hover,
+.viewfinder10 label:hover {
+  background: #2f444e;
+}
+.shotStatus10 {
+  font-size: 12px;
+  padding: 0 8px;
+  border-left: 1px solid #99aab744;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .viewfinder10 {
+    left: 7px;
+    bottom: 7px;
+    padding: 3px;
+    gap: 1px;
+    max-width: calc(100% - 14px);
+  }
+  .lab .viewfinder10 select {
+    font-size: 11px;
+    height: 28px;
+    padding: 0 17px 0 6px;
+  }
+  .lab .viewfinder10 .shot10 select {
+    max-width: 126px;
+  }
+  .lab .viewfinder10 label svg:first-child {
+    display: none;
+  }
+  .lab .viewfinder10 button {
+    padding: 4px;
+  }
+  .lab .viewfinder10 .shotStatus10 {
+    position: absolute;
+    bottom: 41px;
+    background: #0c1926ee;
+    font-size: 11px;
+    padding: 6px 8px;
+    left: 0;
+    border-radius: 6px;
+    border: 0;
+  }
+  .lab .stage:has(.viewfinder10) .fallback {
+    max-width: 27%;
+    text-align: right;
+    font-size: 9px;
+  }
+}
+.rain10 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-right: 1px solid #61778870;
+  padding: 0 10px;
+  color: #b9cfe1;
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .rain10 {
+    display: none;
+  }
+}

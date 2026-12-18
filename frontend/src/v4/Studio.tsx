@@ -47,7 +47,7 @@ export function StudyFile({
       <button
         onClick={() =>
           download(
-            "Relay-v9-plan.json",
+            "Relay-v10-plan.json",
             "application/json",
             JSON.stringify({ version: 9, cfg, policy, turn: t, plan }, null, 2),
           )
@@ -126,7 +126,7 @@ function Optimizer({ cfg, plan, policy, update }: Omit<Common, "t"> & Edit) {
       ...metrics,
     }));
     download(
-      "Relay-v9-placement.csv",
+      "Relay-v10-placement.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),

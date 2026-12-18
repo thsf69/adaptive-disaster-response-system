@@ -4,7 +4,18 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
-## Relay V9 · City simulation and air rescue
+## Relay V10 · Explore the city
+
+In **Evacuation studio**, set the lighting beside **Explore city** to **Dusk**, choose **Central bridge** and press **Run**. The bridge readout shows crossings against the current limit or the reason for a closure. Pause and drag the timeline to compare turns. The arrows beside the landmark selector move between locations. Select **×** to return to the overview.
+
+- **Landmarks.** Port Meridian, Cedar Heights and Ironhaven each have five stops. The hospital, school and freight yard follow the selected city's facility locations. These stops and the riverside pitch show the simulated damage to their block. Meridian Classic has the bridge and pitch only.
+- **Movement.** Walkers move in lanes, household pairs keep pace and cars slow into queues. The renderer derives intermediate positions from the replay. Seeking back to the same turn reproduces the same view at the same camera settings. Above 1,800 residents the renderer samples walking markers. Every resident still contributes to the simulation.
+- **Weather and lighting.** Auto follows the replay from day to night. Day, Dusk and Night hold a lighting setting. Use **Layers** to change it from a close-up. Rain and smoke follow the scenario. The flood surface stops at the riverbanks so you can still see the channel and bridges.
+- **Graphics.** WebGL2 provides perspective views, animated water and sky, detailed rooftops, entrances and street furniture. The Canvas fallback zooms to the same landmarks and supports the same status readouts and timeline. Both render stylized scenes on a shared synthetic grid.
+
+V10 changes how you view a run. It preserves V9 routing, hazard and rescue rules and uses the V9 plan format. You can load existing V6–V9 plans. Lighting and camera changes leave the outcomes unchanged.
+
+## City simulation and air rescue
 
 Start with **Port Meridian → Compound → Balanced**. At turn 4, **Air rescue** shows 21 people cut off by road. Select **Inspect J18** to open Fleet with a helicopter and a destination selected. Send a manual order or leave automatic dispatch enabled. Advance the timeline to see when passengers are admitted. [relay-v9.json](examples/relay-v9.json) restores this starting point.
 
@@ -140,7 +151,7 @@ The placement tool directly simulates all five choices. Select **Most sheltered*
 - Pick any street on the map or use the road list. The selected turn is the start. Close it for 1, 3, 5 or 10 turns or until the simulation ends. A scheduled closure blocks pedestrians and all responder travel in both directions. Existing hazards, bridge closures or debris can keep it closed after expiry. Use the schedule to revisit or remove an edit. Changes recompute the complete replay deterministically.
 - The interface displays inclusive turn ranges. Internally each interval includes `from` and excludes `until`. Movement takes place at turns 0–29. A maximum of 24 scheduled closures is supported. Overlapping intervals on a single road are rejected. Adjacent intervals are allowed.
 - **Districts** groups residents by their starting junction in six groups of four columns by four rows. Counts stay with the home district throughout travel. Risk is measured at current locations. Click a district for the highest-risk resident still outside, if any. Pick a resident by ID or click a step to jump to that turn. The route is a trace of simulated movements through admission or turn 30. The dashed section shows subsequent steps in this replay and is never used by the controller.
-- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V6 through V9 files up to 64 KiB are accepted. Earlier plans use the classic model with aircraft disabled. V9 reads the V8 or V7 archive until the first V9 save, keeping older copies intact. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
+- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V6 through V9 files up to 64 KiB are accepted. Earlier plans use the classic model with aircraft disabled. The studio reads the V8 or V7 archive until the first save in V9 format, keeping older copies intact. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
 - Browser storage holds up to 25 snapshots for the current origin. Restore recomputes all frames with the installed simulator. Local storage availability for a standalone file varies by browser. Use JSON for long-term storage.
 - A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 through V9 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
 
@@ -192,7 +203,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V9
+### Build and test V10
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -204,7 +215,7 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v9.html
+python standalone.py Relay-v10.html
 ```
 
 The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the three PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
@@ -217,11 +228,11 @@ python check_planner.py
 python check_dashboard.py
 ```
 
-These check urban workflows, planning and V3 parity respectively. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
+These check urban workflows, planning and V3 parity respectively. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V9 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V10 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -279,6 +290,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v9.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v10.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

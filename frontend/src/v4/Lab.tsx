@@ -1,6 +1,10 @@
 import { useRef, useMemo, useState, useEffect, type ReactNode } from "react";
 import {
   Activity,
+  Camera,
+  Sunset,
+  Moon,
+  SunMoon,
   BrainCircuit,
   Archive,
   ArrowRight,
@@ -28,7 +32,6 @@ import {
   Settings2,
   Sun,
   Waves,
-  Wind,
   X,
   Zap,
 } from "lucide-react";
@@ -68,6 +71,8 @@ import "./console.css";
 import "./decisions.css";
 import { cities } from "./cities.ts";
 import "./cities.css";
+import "./scenes.css";
+import { places, condition, strideFor } from "./motion.ts";
 
 const pages = ["Simulation", "Experiments", "Saved runs"];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
@@ -146,13 +151,14 @@ export default function Lab() {
     [speed, rate] = useState(1),
     [index, choose] = useState<number>(policies.indexOf("Balanced")),
     [lighting, light] = useState(0),
+    [shot, frameShot] = useState(0),
     [top, flat] = useState(false),
     [angle, rotate] = useState(15),
     [zoom, magnify] = useState(1),
     [home, recenter] = useState(0),
-    [camera, lens] = useState<"Map" | "Drone" | "Ride" | "Tour" | "Street">(
-      "Map",
-    ),
+    [camera, lens] = useState<
+      "Map" | "Drone" | "Ride" | "Tour" | "Street" | "Place"
+    >("Map"),
     [layer, layers] = useState(true),
     [heat, density] = useState(false),
     [forecast, show] = useState(0),
@@ -186,6 +192,16 @@ export default function Lab() {
         : tab === 4
           ? "Decision"
           : "City";
+  const viewsOfCity = useMemo(() => places(cfg.city), [cfg.city]);
+  const place = camera === "Place" ? viewsOfCity[shot] : undefined;
+  function visit(i: number) {
+    fit();
+    select(-1);
+    if (i >= 0) {
+      frameShot(i);
+      lens("Place");
+    }
+  }
   const study = { cfg, policy, plan, turn: t };
   const close = () => open("");
   function seek(n: number) {
@@ -272,7 +288,7 @@ export default function Lab() {
     play(false);
     if (tab !== 4 || resident >= next.population) trace(-1);
     compare(-1);
-    if (track >= 0) fit();
+    if (track >= 0 || cfg.city !== next.city) fit();
     set(next);
     return true;
   }
@@ -337,6 +353,7 @@ export default function Lab() {
         if (modal) close();
         else if (menu) toggle(false);
         else if (wide) expand(false);
+        else if (camera === "Place") fit();
         else select(-1);
       }
       if (
@@ -356,7 +373,7 @@ export default function Lab() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal, page, menu, wide, t, playing]);
+  }, [modal, page, menu, wide, t, playing, camera]);
   const navIcons = [Activity, ChartNoAxesCombined, Archive];
   const hazardIcon = {
     Compound: <Zap />,
@@ -403,7 +420,7 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V9</em>
+          Relay <em>V10</em>
         </div>
         <nav className="nav7">
           {pages.map((p, i) => {
@@ -619,6 +636,7 @@ export default function Lab() {
                         >
                           <option value={0}>Day to night</option>
                           <option value={1}>Day</option>
+                          <option value={3}>Dusk</option>
                           <option value={2}>Night</option>
                         </select>
                       </label>
@@ -668,10 +686,14 @@ export default function Lab() {
                     night={
                       lighting === 0
                         ? Math.min(1, Math.max(0, (t - 8) / 14))
-                        : lighting === 2
-                          ? 1
-                          : 0
+                        : lighting === 3
+                          ? 0.52
+                          : lighting === 2
+                            ? 1
+                            : 0
                     }
+                    wind={cfg.wind}
+                    place={place}
                     cameraMode={camera}
                   />
                   <div className="mapBadge7">
@@ -744,7 +766,8 @@ export default function Lab() {
                   </div>
                   {camera !== "Ride" &&
                     camera !== "Street" &&
-                    camera !== "Tour" && (
+                    camera !== "Tour" &&
+                    !place && (
                       <div className="zoomnav">
                         <button
                           aria-label="Zoom in"
@@ -765,55 +788,122 @@ export default function Lab() {
                         </button>
                       </div>
                     )}
+                  {tab === 0 && (
+                    <div className="viewfinder10">
+                      <label className="shot10">
+                        <Camera />
+                        <select
+                          aria-label="Explore landmarks"
+                          value={place ? shot : -1}
+                          onChange={(e) => visit(Number(e.target.value))}
+                        >
+                          <option value={-1}>
+                            {place ? "City overview" : "Explore city"}
+                          </option>
+                          {viewsOfCity.map((s, i) => (
+                            <option key={s.name} value={i}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown />
+                      </label>
+                      {place && (
+                        <>
+                          <button
+                            aria-label="Previous landmark"
+                            onClick={() =>
+                              visit(
+                                (shot + viewsOfCity.length - 1) %
+                                  viewsOfCity.length,
+                              )
+                            }
+                          >
+                            <ChevronLeft />
+                          </button>
+                          <button
+                            aria-label="Next landmark"
+                            onClick={() =>
+                              visit((shot + 1) % viewsOfCity.length)
+                            }
+                          >
+                            <ChevronRight />
+                          </button>
+                          <span className="shotStatus10">
+                            {condition(place, f)}
+                          </span>
+                          <button
+                            aria-label="Return to overview"
+                            onClick={() => visit(-1)}
+                          >
+                            <X />
+                          </button>
+                        </>
+                      )}
+                      {!place && (
+                        <span className="rain10">
+                          {cfg.weather ? <CloudRain /> : <Sun />}
+                          {label("weather", cfg.weather)} ·{" "}
+                          {Math.round(100 * f.rainfall)}%
+                        </span>
+                      )}
+                      {!place && (
+                        <label className="light10">
+                          {
+                            [<SunMoon />, <Sun />, <Moon />, <Sunset />][
+                              lighting
+                            ]
+                          }
+                          <select
+                            aria-label="Scene lighting"
+                            value={lighting}
+                            onChange={(e) => light(Number(e.target.value))}
+                          >
+                            <option value={0}>Auto</option>
+                            <option value={1}>Day</option>
+                            <option value={3}>Dusk</option>
+                            <option value={2}>Night</option>
+                          </select>
+                          <ChevronDown />
+                        </label>
+                      )}
+                    </div>
+                  )}
                   {riding ? (
                     <button className="tracking" onClick={fit}>
                       Following {riding.role} {riding.number} · {riding.status}{" "}
                       <X />
                     </button>
                   ) : (
-                    <div className="readout7">
-                      {tab === 1 ? (
-                        street(edge) +
-                        " · " +
-                        (f.roads[edge].reason || "Open") +
-                        " · " +
-                        plan.closures.filter((x) => active(x, t)).length +
-                        " scheduled now"
-                      ) : tab === 2 ? (
-                        resident < 0 ? (
-                          "Select a district"
-                        ) : (
-                          "Resident #" +
-                          (resident + 1) +
+                    <div className="readout7" hidden={tab === 0}>
+                      {tab === 1
+                        ? street(edge) +
                           " · " +
-                          (f.positions[resident] < 0
-                            ? "Sheltered"
-                            : "J" + (f.positions[resident] + 1))
-                        )
-                      ) : tab === 4 ? (
-                        resident >= 0 ? (
-                          "Resident #" +
-                          (resident + 1) +
+                          (f.roads[edge].reason || "Open") +
                           " · " +
-                          (f.goals[resident] >= 0
-                            ? "Site " + "ABCD"[f.goals[resident]]
-                            : f.positions[resident] < 0
-                              ? "Sheltered"
-                              : "No walking route")
-                        ) : (
-                          "Select a junction"
-                        )
-                      ) : tab === 3 ? (
-                        "Select a destination for dispatch"
-                      ) : (
-                        <>
-                          {cfg.weather ? <CloudRain /> : <Sun />}
-                          {label("weather", cfg.weather)}
-                          <span />
-                          <Wind />
-                          {Math.round(f.rainfall * 100)}% rain
-                        </>
-                      )}
+                          plan.closures.filter((x) => active(x, t)).length +
+                          " scheduled now"
+                        : tab === 2
+                          ? resident < 0
+                            ? "Select a district"
+                            : "Resident #" +
+                              (resident + 1) +
+                              " · " +
+                              (f.positions[resident] < 0
+                                ? "Sheltered"
+                                : "J" + (f.positions[resident] + 1))
+                          : tab === 4
+                            ? resident >= 0
+                              ? "Resident #" +
+                                (resident + 1) +
+                                " · " +
+                                (f.goals[resident] >= 0
+                                  ? "Site " + "ABCD"[f.goals[resident]]
+                                  : f.positions[resident] < 0
+                                    ? "Sheltered"
+                                    : "No walking route")
+                              : "Select a junction"
+                            : "Select a destination for dispatch"}
                     </div>
                   )}
                 </div>
@@ -822,9 +912,7 @@ export default function Lab() {
                     ? ["1–7 outside", "8–19 outside", "20+ outside"]
                     : [
                         cfg.population > 1800
-                          ? "1 in " +
-                            Math.ceil(cfg.population / 1800) +
-                            " residents"
+                          ? "1 in " + strideFor(cfg.population) + " residents"
                           : "Residents",
                         "Slower pace",
                         "Flow",
@@ -1123,7 +1211,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 9.0</span>
+          emergency guidance.<span>Relay 10.0</span>
         </footer>
       </div>
       {modal && (
@@ -1137,7 +1225,7 @@ export default function Lab() {
                     if (config(metropolis)) choose(4);
                   }}
                 >
-                  V9 city
+                  V10 city
                 </button>
                 <button
                   onClick={() => {
@@ -1199,7 +1287,8 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                Keep this run or bring in an existing Relay V6–V9 JSON plan.
+                Keep this run or bring in an existing Relay V6–V9 JSON plan. V10
+                keeps the V9 plan format.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />

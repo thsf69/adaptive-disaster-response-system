@@ -14,10 +14,19 @@ with sync_playwright() as pw:
             "const orig=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...a){return t.startsWith('webgl')?null:orig.call(this,t,...a)}"
         )
     errors = []
+    p.on(
+        "console",
+        lambda msg: (
+            errors.append(msg.text)
+            if msg.type == "error"
+            and ("Shader Error" in msg.text or "WebGLProgram" in msg.text)
+            else None
+        ),
+    )
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.set_default_timeout(60000)
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v9.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v10.html").resolve().as_uri()
     )
     p.wait_for_selector("canvas")
     basic = p.locator(".fallback").count()
@@ -31,8 +40,33 @@ with sync_playwright() as pw:
         return p.get_by_label(label, exact=True)
 
     expect(field("Routing policy")).to_have_value("4")
-    if os.getenv("V9_SHOT"):
-        p.screenshot(path=os.environ["V9_SHOT"])
+
+    def scene(name):
+        if os.getenv("SCENE_DIR"):
+            p.locator(".stage").screenshot(
+                path=os.path.join(os.environ["SCENE_DIR"], name + ".png")
+            )
+
+    scene("overview")
+    field("Explore landmarks").select_option("0")
+    expect(p.locator(".shotStatus10")).to_be_visible()
+    scene("bridge")
+    click("Next landmark")
+    expect(field("Explore landmarks")).to_have_value("1")
+    scene("hospital")
+    click("Previous landmark")
+    click("Return to overview")
+    field("Scene lighting").select_option("3")
+    if not basic:
+        click("Street")
+        scene("street")
+        click("3D")
+    field("Explore landmarks").select_option("3")
+    scene("freight")
+    click("Return to overview")
+    field("Scene lighting").select_option("0")
+    expect(field("Turn")).to_have_value("4")
+    assert not errors, errors
     expect(field("City profile")).to_have_value("1")
     expect(p.locator(".rescue9").first).to_contain_text("2 aircraft")
     field("City profile").select_option("2")

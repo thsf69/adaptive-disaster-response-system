@@ -1,7 +1,8 @@
+import { center, drive, pedestrian, strideFor, type Place } from "./motion";
 import { landmark, wooded } from "./cities.ts";
 import { useEffect, useRef } from "react";
 import { drawOverlay, type MapState } from "./mapLayers";
-import { links, sites, nodes, type Run } from "./model";
+import { links, sites, nodes, parks, type Run } from "./model";
 
 type V = [number, number, number];
 const base = (n: number): V => [n % 12, Math.floor(n / 12), 0];
@@ -27,6 +28,8 @@ function draw(
   heat: boolean,
   night: number,
   focus: number,
+  wind: number,
+  place?: Place,
 ) {
   const f = run.frames[t],
     risk =
@@ -37,20 +40,22 @@ function draw(
   const following = f.responders[track],
     start = following ? base(following.node) : [5.5, 3.5],
     end = following ? base(following.to) : start;
-  const cx = mix(start[0], end[0], progress),
-    cy = mix(start[1], end[1], progress);
+  const view = place ? center(place, true) : undefined;
+  const clock = t + progress;
+  const cx = view?.x ?? mix(start[0], end[0], progress),
+    cy = view?.z ?? mix(start[1], end[1], progress);
   const depth = (x: number, y: number) => (x - cx) * si + (y - cy) * co;
   const tilt = top ? 1 : 0.61,
     h = top ? 0 : 0.793;
   const scale =
-    (following ? 2.5 : 1) *
+    (place ? 4.35 : following ? 2.5 : 1) *
     Math.min(
       930 / (12 * Math.abs(co) + 8 * Math.abs(si)),
       540 / ((12 * Math.abs(si) + 8 * Math.abs(co)) * tilt + 1.25 * h),
     );
   const p = ([x, y, z]: V) => [
     480 + scale * ((x - cx) * co - (y - cy) * si),
-    303 + scale * (depth(x, y) * tilt - z * h),
+    (place ? 335 : 303) + scale * (depth(x, y) * tilt - z * h),
   ];
   const path = (vs: V[], fill: string, line = "", width = 1) => {
     ctx.beginPath();
@@ -88,11 +93,42 @@ function draw(
     left: string,
     right: string,
   ) {
+    if (z > 0.1 && !top)
+      path(face(x + 0.09 * z, y + 0.13 * z, w, d, 0.005), "#04112470");
     const upper = face(x, y, w, d, z),
       lower = face(x, y, w, d, 0);
     for (const i of [si > 0 ? 1 : 3, co > 0 ? 2 : 0]) {
       const j = (i + 1) % 4;
       path([lower[i], lower[j], upper[j], upper[i]], i % 2 ? left : right);
+      if (!top && z > 0.13 && w > 0.15) {
+        const a = lower[i],
+          b = lower[j],
+          floors = Math.max(1, Math.floor(z * 11));
+        const panes = place
+          ? Math.max(2, Math.round(11 * Math.hypot(a[0] - b[0], a[1] - b[1])))
+          : 1;
+        const point = (u: number, v: number): V => [
+          mix(a[0], b[0], u),
+          mix(a[1], b[1], u),
+          (v * z) / floors,
+        ];
+        for (let level = 0; level < floors; level++)
+          for (let k = 0; k < panes; k++) {
+            const u = (k + 0.12) / panes,
+              end = (k + 0.88) / panes;
+            const lit =
+              night > 0.15 && Math.sin(x * 37 + y * 15 + level * 73 + k) > 0.24;
+            path(
+              [
+                point(u, level + 0.27),
+                point(end, level + 0.27),
+                point(end, level + 0.72),
+                point(u, level + 0.72),
+              ],
+              lit ? "#ffcf7d" : i === 2 ? "#93cee959" : "#87aed43d",
+            );
+          }
+      }
     }
     path(upper, roof, "#dceaff24", 0.7);
   }
@@ -119,12 +155,46 @@ function draw(
   }
   box(-0.52, -0.52, 12.04, 8.04, -0.19, "#0a1524", "#172e45", "#182c40");
   path(face(-0.52, -0.52, 12.04, 8.04, 0), "#132437", "#4d6885", 1.2);
-  path(face(-0.52, 3.15, 12.04, 0.7, 0), "#137da0");
+  path(face(-0.52, 3.15, 12.04, 0.7, 0), "#166986");
+  for (const bank of [3.13, 3.81])
+    path(face(-0.52, bank, 12.04, 0.063, 0.008), "#54849a");
+  for (let i = 0; i < 230; i++) {
+    const u = ((i * 0.61803 + clock * 0.012) % 1) * 11.92 - 0.48,
+      v = 3.2 + 0.58 * ((i * 0.410773) % 1);
+    path(
+      face(u, v, 0.03 + 0.075 * (i % 3), 0.009, 0.01),
+      night > 0.48 && i % 5 === 0 ? "#ffb876a9" : "#75e6f687",
+    );
+  }
+  for (const i of [2, 5, 9]) {
+    path(face(i - 0.135, 3.12, 0.27, 0.77, 0.014), "#192e3c");
+    for (const d of [-1, 1])
+      path(face(i + d * 0.118, 3.12, 0.02, 0.77, 0.018), "#f0d5a6");
+  }
   ctx.lineCap = "round";
   links.forEach(([u, v], k) => {
     const r = f.roads[k];
     const pts = [base(u), base(v)];
-    path(pts, "", "#273e53", scale * 0.19);
+    path(pts, "", "#47627a", scale * 0.216);
+    path(pts, "", "#20344a", scale * 0.168);
+    if (place) {
+      ctx.setLineDash([scale * 0.05, scale * 0.035]);
+      path(pts, "", "#dec481b3", 1.7);
+      ctx.setLineDash([]);
+      const a = base(u),
+        b = base(v);
+      for (const s of [0.126, 0.874])
+        for (let i = -3; i <= 3; i++) {
+          const x = mix(a[0], b[0], s),
+            y = mix(a[1], b[1], s);
+          path(
+            v - u === 1
+              ? face(x - 0.02, y + i * 0.02, 0.039, 0.011, 0.02)
+              : face(x + i * 0.02, y - 0.02, 0.011, 0.039, 0.02),
+            "#d2d9d4",
+          );
+        }
+    }
     if (!r.limit) ctx.setLineDash([6, 5]);
     path(
       pts,
@@ -162,10 +232,48 @@ function draw(
     ctx.fillStyle = g;
     ctx.fillRect(x - scale, y - scale, 2 * scale, 2 * scale);
   });
+  for (const bank of [3.31, 3.69]) {
+    for (const side of [-1, 1]) {
+      const x = 5 + side * 0.114;
+      path(
+        [
+          [x, bank, 0],
+          [x, bank, 0.38],
+        ],
+        "",
+        "#f86b48",
+        Math.max(2, scale * 0.026),
+      );
+      for (const z of [-0.152, -0.079, 0.079, 0.152])
+        path(
+          [
+            [x, bank, 0.33],
+            [x, bank + z, 0.05],
+          ],
+          "",
+          "#d7e6ee",
+          Math.max(0.6, scale * 0.005),
+        );
+    }
+    path(
+      [
+        [4.886, bank, 0.322],
+        [5.114, bank, 0.322],
+      ],
+      "",
+      "#f98263",
+      Math.max(2, scale * 0.026),
+    );
+  }
   for (const [x, y, k] of [...buildings].sort(
     ([x, y], [u, v]) => depth(x, y) - depth(u, v),
   )) {
-    if (y === 3) continue;
+    if (
+      y === 3 ||
+      (view && (Math.abs(x + 0.5 - cx) > 3.5 || Math.abs(y + 0.5 - cy) > 3.5))
+    )
+      continue;
+    path(face(x + 0.107, y + 0.107, 0.786, 0.786, 0.004), "#415a6a");
     const n = x + 12 * y,
       v = (risk[n] + risk[n + 1] + risk[n + 12] + risk[n + 13]) / 4;
     if (f.damage[k] === 1) {
@@ -234,7 +342,47 @@ function draw(
             "#256554",
             "#225846",
           );
-    } else if (k % 9 === 4) {
+    } else if (k === 63) {
+      path(
+        face(x + 0.134, y + 0.132, 0.73, 0.73, 0.017),
+        "#399174",
+        "#dde2ca",
+        1.6,
+      );
+      path(face(x + 0.135, y + 0.49, 0.73, 0.011, 0.019), "#dde2ca");
+      for (const side of [0, 1]) {
+        path(
+          face(x + 0.35, y + 0.14 + 0.57 * side, 0.3, 0.14, 0.02),
+          "",
+          "#e1e5d5",
+          1.6,
+        );
+        box(
+          x + 0.42,
+          y + 0.13 + 0.71 * side,
+          0.16,
+          0.04,
+          0.062,
+          "#f6efdf",
+          "#cecfc8",
+          "#7f929a",
+        );
+      }
+    } else if (!parks.includes(k) && (x < 3 || (y >= 5 && x < 8) || x === 10)) {
+      for (const dx of [0.16, 0.55])
+        for (const dy of [0.16, 0.55]) {
+          const u = x + dx,
+            v = y + dy;
+          box(u, v, 0.27, 0.26, 0.145, "#a85d49", "#6b8296", "#b5a692");
+          const [a, b, c, d] = face(u - 0.01, v - 0.01, 0.29, 0.28, 0.15);
+          const e: V = [u + 0.07, v + 0.13, 0.23],
+            g: V = [u + 0.2, v + 0.13, 0.23];
+          path([a, b, g, e], "#cf8961");
+          path([b, c, g], "#a35c49");
+          path([d, a, e], "#bd7958");
+          path([c, d, e, g], "#9f5443");
+        }
+    } else if (parks.includes(k)) {
       path(
         face(x + 0.14, y + 0.14, 0.72, 0.72, 0),
         rgb([35, 91, 85], [240, 87, 43], v),
@@ -246,9 +394,20 @@ function draw(
       lot(0.52, 0.55, 0.32, 0.29, 0.09 + (0.16 * (k % 6)) / 6);
     }
   }
+  // Synthetic canopy on the banks and in parks.
+  for (let i = 0; i < 36; i++)
+    for (const z of [3.095, 3.912]) {
+      const x = 0.2 + i * 0.303;
+      if ([2, 5, 9].some((n) => Math.abs(x - n) < 0.18)) continue;
+      const [sx, sy] = p([x, z, 0.074]);
+      ctx.fillStyle = i % 2 ? "#378575" : "#73af72";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 0.039 * scale, 0, 2 * Math.PI);
+      ctx.fill();
+    }
   // A marker represents a persistent resident ID. Small offsets separate coincident residents.
   if (night > 0) {
-    ctx.fillStyle = "rgba(0,7,25," + night * 0.46 + ")";
+    ctx.fillStyle = night < 0.75 ? "rgba(238,119,54,.12)" : "rgba(0,7,25,.36)";
     ctx.fillRect(0, 0, 960, 606);
   }
   if (heat) {
@@ -278,23 +437,64 @@ function draw(
     ctx.arc(x, y, scale * 0.26, 0, 2 * Math.PI);
     ctx.stroke();
   }
+  if (!forecast)
+    f.hazards.forEach((haz, i) => {
+      if (haz.fire < 0.09 && haz.smoke < 0.1) return;
+      const [x, y] = p(base(i));
+      if (haz.fire > 0.09) {
+        for (let k = 0; k < 3; k++) {
+          const size =
+            scale * haz.fire * (0.21 + 0.042 * Math.sin(clock * 12 + k + i));
+          ctx.fillStyle = ["#ed4929", "#ff9125", "#ffdc62"][k];
+          ctx.beginPath();
+          ctx.moveTo(x - size * 0.38, y);
+          ctx.lineTo(x + 0.33 * size * wind, y - size * (1.3 - 0.28 * k));
+          ctx.lineTo(x + size * 0.38, y);
+          ctx.fill();
+        }
+      }
+      if (!top)
+        for (let k = 0; k < 3; k++) {
+          const age = (clock * 0.57 + k / 3 + i * 0.16) % 1;
+          ctx.fillStyle = "rgba(171,168,158," + 0.54 * (1 - age) + ")";
+          ctx.beginPath();
+          ctx.arc(
+            x + scale * 0.21 * age * wind,
+            y - (0.11 + age * 0.5) * scale,
+            scale * haz.smoke * (0.055 + age * 0.12),
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        }
+    });
   if (layer)
     f.positions.forEach((n, i) => {
-      if (n < 0 || f.riding[i] >= 0 || i % Math.ceil(run.people.length / 1800))
-        return;
-      const person = run.people[i],
-        to = run.frames[t + 1]?.positions[i] ?? n;
-      const end = base(to < 0 ? person.node : to),
-        start = base(n);
-      const [x, y] = p([
-        mix(start[0], end[0], progress) + 0.113 * Math.sin(i * 24.47),
-        mix(start[1], end[1], progress) + 0.113 * Math.cos(i * 33.37),
-        0.055,
-      ]);
-      ctx.fillStyle = person.slow ? "#d8afff" : "#f3faff";
-      ctx.beginPath();
-      ctx.arc(x, y, 1.8, 0, Math.PI * 2);
-      ctx.fill();
+      if (n < 0 || f.riding[i] >= 0 || i % strideFor(run.people.length)) return;
+      const m = pedestrian(run, t, i, progress, true);
+      const [x, y] = p([m.x, m.z, 0.055]);
+      const paint = run.people[i].slow ? "#d8afff" : "#fff4cf";
+      if (place && !top) {
+        ctx.strokeStyle = "#192433";
+        ctx.lineWidth = 2;
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + side * (1.4 + m.stride * 2.2), y + 5);
+          ctx.stroke();
+        }
+        ctx.fillStyle = paint;
+        ctx.fillRect(x - 2.5, y - 6, 5, 7);
+        ctx.fillStyle = "#e9b782";
+        ctx.beginPath();
+        ctx.arc(x, y - 8, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = paint;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     });
   f.lights.forEach((signal, i) => {
     if (signal < 2) return;
@@ -302,22 +502,22 @@ function draw(
     ctx.fillStyle = signal === 3 ? "#77fca7" : "#ffb360";
     for (let d = -1; d <= 1; d++) ctx.fillRect(x - 8 + 4 * d, y - 10, 2, 6);
   });
-  const queue = nodes.map(() => 0);
-  f.traffic.forEach((v) => {
-    const a = base(v.node),
-      b = base(v.to);
-    const [x, y] = p([
-      mix(a[0], b[0], progress),
-      mix(a[1], b[1], progress),
-      0.05,
-    ]);
-    ctx.fillStyle = v.wait >= 2 ? "#ff7851" : v.bike ? "#f0d38a" : "#78d8ff";
-    ctx.fillRect(
-      x - 3 - (v.to === v.node ? 7 * queue[v.node]++ : 0),
-      y - 2,
-      v.bike ? 3 : 6,
-      4,
-    );
+  f.traffic.forEach((v, i) => {
+    const m = drive(run, t, i, progress, true);
+    const [x, y] = p([m.x, m.z, 0.05]);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(tilt * Math.sin(a - m.a), Math.cos(a - m.a)));
+    const size = (v.bike ? 0.048 : 0.084) * scale;
+    ctx.fillStyle = v.bike ? "#ffe094" : i % 3 ? "#75c9e2" : "#e5a061";
+    ctx.fillRect(-size, -size * 0.4, 2 * size, size * 0.8);
+    ctx.fillStyle = "#203f5d";
+    ctx.fillRect(-size * 0.46, -size * 0.36, size * 0.98, size * 0.72);
+    if (m.brake) {
+      ctx.fillStyle = "#ff533c";
+      ctx.fillRect(-size, -size * 0.36, size * 0.19, size * 0.72);
+    }
+    ctx.restore();
   });
   for (const unit of [...f.responders, ...f.vehicles]) {
     const start = base(unit.node),
@@ -377,6 +577,11 @@ function draw(
     ctx.font = "bold 19px Arial";
     ctx.fillText(closed ? "×" : "ABCD"[i], x, y - 25);
   });
+  for (let j = 0; j < 340 * f.rainfall; j++) {
+    ctx.fillStyle = "#d8edff69";
+    const phase = (clock * 1.37 + j * 0.791) % 1;
+    ctx.fillRect((j * 191.51 + phase * 23) % 960, 606 * phase, 0.9, 4);
+  }
   return nodes.map((n) => p(base(n)));
 }
 export function City({
@@ -394,6 +599,8 @@ export function City({
   night,
   focus,
   select,
+  wind,
+  place,
   ...map
 }: MapState & {
   run: Run;
@@ -409,6 +616,8 @@ export function City({
   heat: boolean;
   night: number;
   focus: number;
+  wind: number;
+  place?: Place;
   select: (n: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
@@ -439,6 +648,8 @@ export function City({
         heat,
         night,
         focus,
+        wind,
+        place,
       );
       projection.current = pts;
       if (map.mode !== "City" && ink.current) {
@@ -488,6 +699,8 @@ export function City({
     heat,
     night,
     focus,
+    wind,
+    place,
     map.mode,
     map.alternative,
     map.edge,
