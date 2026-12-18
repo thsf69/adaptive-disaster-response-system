@@ -9,7 +9,7 @@ type Props = MapState & {
   reset: number;
   night: number;
   heat: boolean;
-  cameraMode: "Map" | "Drone" | "Ride";
+  cameraMode: "Map" | "Drone" | "Ride" | "Street" | "Tour";
   track: number;
   run: Run;
   t: number;
@@ -25,7 +25,7 @@ type Props = MapState & {
   layer: boolean;
 };
 const origin = new T.Vector3(5.65, 0, 3.56);
-function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
+function setup(host: HTMLDivElement, renderer: T.WebGLRenderer, city: number) {
   const scene = new T.Scene();
   scene.background = new T.Color("#aecad7");
   scene.fog = new T.Fog("#b9d6e0", 24, 36);
@@ -47,7 +47,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
   const ortho = new T.OrthographicCamera(-7, 7, 5, -5, 0.01, 85);
   const drone = new T.PerspectiveCamera(23, 1, 0.014, 110);
   let camera: T.OrthographicCamera | T.PerspectiveCamera = ortho;
-  const district = build(scene);
+  const district = build(scene, city);
   // Vertex alpha interpolates local flood intensity continuously between gauges.
   const surface = new T.PlaneGeometry(1, 1, 11, 7);
   const vertices = surface.getAttribute("position");
@@ -91,7 +91,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     rubble = pool(cube, 2000),
     heads = pool(sphere, 1900),
     stripe = pool(cube, 1200),
-    cars = pool(cube, 2000),
+    cars = pool(cube, 3200),
     heatLayer = pool(new T.CylinderGeometry(1, 1, 1, 24), 120, 0.52),
     water = pool(cube, 500, 0.56),
     fire = pool(flame, 500),
@@ -188,7 +188,24 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       const ride = latest.cameraMode === "Ride" && unit;
       drone.aspect = width / height;
       drone.fov = ride ? 64 : 23;
-      if (ride) {
+      if (latest.cameraMode === "Street") {
+        const n = latest.focus < 0 ? 53 : latest.focus;
+        const dir = n >= 48 ? -1 : 1;
+        drone.fov = 73;
+        drone.position.set(xOf(n) + 0.034, 0.166, zOf(n) - dir * 0.16);
+        target.set(xOf(n), 0.21, zOf(n) + dir * 1.2);
+      } else if (latest.cameraMode === "Tour") {
+        const sweep = ((latest.t + u) * Math.PI) / 15 + a;
+        drone.fov = 46;
+        const distance = 7.7 + Math.cos(2 * sweep) * 0.9;
+        drone.position.set(
+          origin.x + distance * Math.sin(sweep),
+          3.7 + 1.2 * Math.cos(sweep),
+          origin.z + distance * Math.cos(sweep),
+        );
+        target.copy(origin);
+        target.y = 0.13;
+      } else if (ride) {
         let front = unit;
         for (let j = latest.t - 1; front.node === front.to && j >= 0; j--)
           front = latest.run.frames[j].responders[latest.track];
@@ -201,9 +218,9 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
                 zOf(front.to) - zOf(front.node),
               ).normalize();
         drone.position.copy(target).addScaledVector(facing, -0.67);
-        drone.position.y = 0.54;
+        drone.position.y = unit.role === "Helicopter" ? 1.85 : 0.54;
         target.addScaledVector(facing, 0.51);
-        target.y = 0.085;
+        target.y = unit.role === "Helicopter" ? 1.18 : 0.085;
       } else
         drone.position
           .copy(target)
@@ -378,12 +395,23 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
             : forecast
               ? f.prediction[i]
               : f.risk[i];
+      if (!forecast && h.smoke > 0.08)
+        put(
+          smoke,
+          x,
+          0.33 + h.smoke * 0.49,
+          z,
+          0.59 * h.smoke,
+          0.45 * h.smoke,
+          0.45 * h.smoke,
+          "#675e60",
+        );
       if (v < 0.16) return;
       const fireRisk = forecast === 4 ? f.projection.fire[i] : h.fire;
       const flood =
         forecast === 4
           ? f.projection.water[i] >= v
-          : h.water >= h.quake && h.water >= h.fire;
+          : h.water >= v && h.water >= h.fire;
       if (flood) {
         for (let j = 0; j < 3; j++)
           put(
@@ -422,7 +450,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
             j % 2 ? "#5a4e50" : "#756968",
           );
         }
-      } else {
+      } else if (h.quake > 0 || forecast) {
         put(
           water,
           x,
@@ -459,7 +487,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     const { t, run, playing, duration, layer } = latest,
       f = run.frames[t];
     const u = playing ? Math.min(1, (performance.now() - start) / duration) : 0;
-    if (latest.track >= 0) cameraUpdate(u);
+    if (latest.track >= 0 || latest.cameraMode === "Tour") cameraUpdate(u);
     pick?.move(u);
     walkers.count =
       heads.count =
@@ -486,7 +514,12 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     }
     if (layer)
       f.positions.forEach((n, id) => {
-        if (n < 0 || f.riding[id] >= 0) return;
+        if (
+          n < 0 ||
+          f.riding[id] >= 0 ||
+          id % Math.ceil(run.people.length / 1800)
+        )
+          return;
         const person = run.people[id],
           to = run.frames[t + 1]?.positions[id] ?? n;
         const end = to < 0 ? person.node : to;
@@ -547,12 +580,16 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
         }
       });
     // Civilian traffic follows the exact accepted crossing of each turn.
-    f.traffic.forEach(({ node, to, bike }, i) => {
+    const queue = nodes.map(() => 0);
+    f.traffic.forEach(({ node, to, bike, wait }, i) => {
       const dx = xOf(to) - xOf(node),
         dz = zOf(to) - zOf(node);
       const a = Math.atan2(-dz, dx);
-      const x = xOf(node) + u * dx + Math.sin(a) * 0.036,
+      const rank = node === to ? queue[node]++ : 0;
+      const x = xOf(node) + u * dx + Math.sin(a) * 0.036 - rank * 0.165,
         z = zOf(node) + u * dz + Math.cos(a) * 0.036;
+      if (wait >= 2)
+        put(cars, x - 0.068, 0.076, z, 0.015, 0.021, 0.08, "#ff452b", a);
       const paint = [
         "#a8c4ca",
         "#e14f35",
@@ -600,6 +637,18 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
       if (signal < 0) return;
       const x = xOf(n) - 0.102,
         z = zOf(n) - 0.102;
+      if (signal === 3)
+        for (const side of [-1, 1])
+          put(
+            cars,
+            x + 0.1,
+            0.031,
+            z + 0.1 + side * 0.135,
+            0.18,
+            0.008,
+            0.02,
+            "#86ffb1",
+          );
       put(cars, x, 0.103, z, 0.014, 0.183, 0.014, "#4a505a");
       put(cars, x, 0.195, z, 0.047, 0.089, 0.035, "#1b2837");
       for (const side of [0, 1])
@@ -662,6 +711,30 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
           a,
         );
       };
+      if (role === "Helicopter") {
+        const h = 1.38 + 0.03 * Math.sin((t + u) * 4 + i);
+        part(0, h, 0, 0.274, 0.134, 0.154, "#ffb124");
+        part(0.103, h + 0.03, 0, 0.115, 0.099, 0.159, "#174766");
+        part(-0.216, h, 0, 0.247, 0.041, 0.042, "#f6eee1");
+        part(-0.33, h + 0.029, 0, 0.036, 0.116, 0.031, "#e0442f");
+        part(0, h + 0.093, 0, 0.023, 0.077, 0.023, "#324353");
+        for (const side of [-1, 1]) {
+          part(0, h - 0.085, side * 0.064, 0.26, 0.014, 0.012, "#202e40");
+          part(0, h - 0.054, side * 0.064, 0.02, 0.06, 0.017, "#202e40");
+          put(
+            cars,
+            x,
+            h + 0.13,
+            z,
+            0.61,
+            0.012,
+            0.027,
+            "#273c4d",
+            (t + u) * 17 + (side * Math.PI) / 4,
+          );
+        }
+        continue;
+      }
       part(0, 0.1, 0, length, 0.078, 0.133, body);
       part(-length / 2, 0.159, 0, 0.008, 0.042, 0.111, "#1c364d");
       for (const side of [-1, 1])
@@ -758,7 +831,8 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
     total = 0;
   };
   canvas.onpointermove = (e) => {
-    if (!dragging || latest.cameraMode === "Ride") return;
+    if (!dragging || ["Ride", "Street", "Tour"].includes(latest.cameraMode))
+      return;
     const dx = e.clientX - sx,
       dy = e.clientY - sy;
     total += Math.abs(dx) + Math.abs(dy);
@@ -779,7 +853,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer) {
   canvas.onpointerup = (e) => {
     dragging = false;
     if (total > 6) return;
-    if (latest.cameraMode === "Ride") return;
+    if (["Ride", "Street", "Tour"].includes(latest.cameraMode)) return;
     const rect = canvas.getBoundingClientRect();
     if (pick) {
       pick.pick(e.clientX - rect.left, e.clientY - rect.top);
@@ -851,6 +925,7 @@ export function Waterfront(props: Props) {
           antialias: true,
           powerPreference: "high-performance",
         }),
+        props.run.city,
       );
     } catch {
       set(true);

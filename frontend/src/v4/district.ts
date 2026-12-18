@@ -49,8 +49,9 @@ export class Batch {
     scene.add(mesh);
   }
 }
-export function build(scene: T.Scene) {
-  let seed = 8329;
+import { landmark, wooded, restriction } from "./cities.ts";
+export function build(scene: T.Scene, city: number) {
+  let seed = 8329 + city * 123;
   const rnd = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const pick = (colors: string[]) => colors[Math.floor(rnd() * colors.length)];
@@ -252,7 +253,157 @@ export function build(scene: T.Scene) {
       box(x, 0.005, z, w + 0.06, 0.027, d + 0.06, concrete);
       box(x, 0.019, z, w, 0.006, d, park || j > 4 || i < 3 ? lawn : "#b4b8b8");
       const start = counts();
-      if (park) {
+      const use = landmark(city, block);
+      if (use === "Hospital" || use === "School") {
+        const clinic = use === "Hospital",
+          height = clinic ? 0.44 : 0.22;
+        const wall = clinic ? "#e1eeee" : "#d68759";
+        const front = z - d * 0.2;
+        box(x, height / 2 + 0.02, front, w * 0.86, height, d * 0.42, wall);
+        box(
+          x - w * 0.25,
+          height * 0.38 + 0.02,
+          z + d * 0.18,
+          w * 0.36,
+          height * 0.76,
+          d * 0.43,
+          wall,
+        );
+        for (let j = 0; j < (clinic ? 4 : 2); j++) {
+          for (const side of [-1, 1]) {
+            const face = front + side * d * 0.211;
+            trim(x, 0.085 + j * 0.1, face, w * 0.79, 0.052, 0.008, "#366885");
+            for (const offset of [-0.32, -0.15, 0.03, 0.19, 0.32]) {
+              trim(
+                x + offset * w,
+                0.085 + j * 0.1,
+                face,
+                0.012,
+                0.066,
+                0.014,
+                wall,
+              );
+              if (rnd() > 0.6)
+                glow(
+                  x + (offset - 0.05) * w,
+                  0.086 + j * 0.1,
+                  face + side * 0.006,
+                  w * 0.08,
+                  0.042,
+                  0.007,
+                );
+            }
+          }
+        }
+        if (clinic) {
+          box(x, 0.47, front, w * 0.88, 0.02, d * 0.44, "#f4f6f1");
+          for (const k of [0, 1])
+            trim(
+              x,
+              0.49,
+              front,
+              k ? 0.062 : 0.21,
+              0.017,
+              k ? 0.21 : 0.062,
+              "#e52f37",
+            );
+          trim(
+            x + w * 0.2,
+            0.028,
+            z + d * 0.23,
+            w * 0.42,
+            0.013,
+            d * 0.37,
+            "#367476",
+          );
+          for (const a of [-1, 1])
+            trim(
+              x + w * (0.2 + 0.075 * a),
+              0.038,
+              z + d * 0.23,
+              0.027,
+              0.008,
+              d * 0.23,
+              "#fff1b2",
+            );
+          trim(
+            x + w * 0.2,
+            0.039,
+            z + d * 0.23,
+            w * 0.16,
+            0.008,
+            0.022,
+            "#fff1b2",
+          );
+        } else {
+          trim(x, 0.25, front, w * 0.9, 0.025, d * 0.45, "#983e2e");
+          trim(
+            x + w * 0.19,
+            0.031,
+            z + d * 0.24,
+            w * 0.48,
+            0.014,
+            d * 0.37,
+            "#fff8da",
+          );
+          for (const a of [-1, 1])
+            trim(
+              x + w * (0.19 + 0.116 * a),
+              0.04,
+              z + d * 0.24,
+              w * 0.22,
+              0.008,
+              d * 0.34,
+              "#4a9b91",
+            );
+          tree(x + w * 0.45, z + 0.02);
+        }
+      } else if (use === "Industry") {
+        box(x, 0.03, z, w, 0.021, d, "#91999d");
+        for (const side of [-1, 1]) {
+          const px = x + w * 0.21 * side;
+          box(px, 0.14, z - d * 0.14, w * 0.39, 0.22, d * 0.52, "#aa7958");
+          for (let j = -3; j <= 3; j++)
+            trim(
+              px + j * w * 0.055,
+              0.257,
+              z - d * 0.14,
+              w * 0.056,
+              j % 2 ? 0.015 : 0.023,
+              d * 0.55,
+              "#9eb4bb",
+            );
+          for (let j = 0; j < 4; j++)
+            trim(
+              px,
+              0.064 + 0.047 * j,
+              z + d * (0.22 + 0.105 * (j % 2)),
+              w * 0.28,
+              0.044,
+              d * 0.1,
+              ["#a03328", "#156888", "#d8773e", "#47586b"][j],
+            );
+        }
+        for (let j = 0; j < 6; j++)
+          trim(
+            x - w * 0.32,
+            0.288 + 0.061 * j,
+            z - 0.17,
+            0.07,
+            0.063,
+            0.07,
+            j % 2 ? "#e1dbd2" : "#b34934",
+          );
+      } else if (wooded(city, block)) {
+        box(x, 0.021, z, w, 0.02, d, lawn);
+        house(x + w * 0.12, z, w * 0.38, d * 0.41);
+        for (let j = 0; j < 14; j++)
+          tree(
+            x + w * (rnd() - 0.5),
+            z + (j % 2 ? -1 : 1) * d * (0.24 + 0.19 * rnd()),
+            0.084 + 0.075 * rnd(),
+          );
+      } else if (park) {
         trim(x, 0.025, z, w, 0.005, 0.048, "#dfd8c1");
         trim(x, 0.025, z, 0.048, 0.005, d, "#dfd8c1");
         for (let k = 0; k < 21; k++) {
@@ -339,6 +490,17 @@ export function build(scene: T.Scene) {
         horizontal ? d : l,
         c,
       );
+    }
+    if (restriction(city, a, b)) {
+      if (city === 2) {
+        for (let i = -2; i <= 2; i++) tree(x, z + i * length * 0.146, 0.105);
+      } else {
+        for (let j = -4; j <= 4; j++)
+          strip(0, j * 0.025, 0.164, 0.018, 0.018, 0.014, "#644639");
+        for (const j of [-1, 1])
+          strip(j * 0.047, 0, 0.018, 0.26, 0.031, 0.017, "#353f48");
+      }
+      return;
     }
     strip(0, 0, length + 0.013, w, 0.005, 0.012, road);
     for (let m = -3; m <= 3; m++)

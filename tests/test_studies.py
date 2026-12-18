@@ -58,11 +58,16 @@ def test_overlapping_intervals(example, kind):
 
 
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Needs test PostgreSQL")
-@pytest.mark.parametrize("version", [7, 8])
+@pytest.mark.parametrize("version", [7, 8, 9])
 def test_round_trip(monkeypatch, example, version):
-    if version == 8:
-        example.update(version=8, policy="Balanced")
+    if version >= 8:
+        example.update(version=version, policy="Balanced")
         example["cfg"].update(priority=1, crowd=2, busPolicy=2)
+    if version == 9:
+        example["cfg"].update(
+            city=3, aircraft=2, population=10000, traffic=144, beds=2800, intake=160
+        )
+        example["plan"]["orders"][0].update(role="Helicopter", number=2)
     url = os.environ["TEST_DATABASE_URL"]
     monkeypatch.setenv("DATABASE_URL", url)
     saved = client.post(api, json=example)
@@ -87,4 +92,18 @@ def test_v8_profile(monkeypatch, example):
     assert client.post(api, json=example).status_code == 422
     example["cfg"]["crowd"] = 1
     example["version"] = 7
+    assert client.post(api, json=example).status_code == 422
+
+
+def test_v9_aircraft_and_scale(monkeypatch, example):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    example.update(version=9, policy="Balanced")
+    example["cfg"].update(priority=0, crowd=1, city=2, aircraft=1)
+    example["plan"]["orders"][0].update(role="Helicopter", number=2)
+    assert client.post(api, json=example).status_code == 422
+    example["cfg"]["aircraft"] = 2
+    assert client.post(api, json=example).status_code == 503
+    example["cfg"]["city"] = 4
+    assert client.post(api, json=example).status_code == 422
+    del example["cfg"]["city"]
     assert client.post(api, json=example).status_code == 422

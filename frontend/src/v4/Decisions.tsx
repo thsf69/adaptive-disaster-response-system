@@ -92,22 +92,43 @@ export function Decisions({
         </label>
         <div className="choose8">
           <label>
-            Resident
-            <select
-              aria-label="Inspect resident"
-              value={id}
-              onChange={(e) => change(+e.target.value)}
-            >
-              {id < 0 && <option value={-1}>None here</option>}
-              {run.people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  #{p.id + 1} ·{" "}
-                  {f.positions[p.id] < 0
-                    ? "Sheltered"
-                    : "J" + (f.positions[p.id] + 1)}
-                </option>
-              ))}
-            </select>
+            {run.people.length > 1800 ? "Resident ID" : "Resident"}
+            {run.people.length > 1800 ? (
+              <input
+                type="number"
+                key={id}
+                aria-label="Inspect resident"
+                min={1}
+                max={run.people.length}
+                defaultValue={id < 0 ? "" : id + 1}
+                placeholder={"1–" + run.people.length}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                onBlur={(e) => {
+                  const n = e.currentTarget.valueAsNumber;
+                  if (Number.isInteger(n) && n >= 1 && n <= run.people.length)
+                    change(n - 1);
+                  else e.currentTarget.value = id < 0 ? "" : String(id + 1);
+                }}
+              />
+            ) : (
+              <select
+                aria-label="Inspect resident"
+                value={id}
+                onChange={(e) => change(+e.target.value)}
+              >
+                {id < 0 && <option value={-1}>None here</option>}
+                {run.people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    #{p.id + 1} ·{" "}
+                    {f.positions[p.id] < 0
+                      ? "Sheltered"
+                      : "J" + (f.positions[p.id] + 1)}
+                  </option>
+                ))}
+              </select>
+            )}
           </label>
           <button
             onClick={() => change(-1)}

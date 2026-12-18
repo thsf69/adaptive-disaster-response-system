@@ -17,7 +17,7 @@ import {
   Focus,
   Layers,
   LayoutGrid,
-  Map,
+  Map as MapIcon,
   MapPin,
   Minus,
   Pause,
@@ -36,6 +36,8 @@ import {
   defaults,
   urban,
   response,
+  metropolis,
+  stressCity,
   simulate,
   policies,
   turns,
@@ -64,10 +66,12 @@ import "./lab.css";
 import "./studio.css";
 import "./console.css";
 import "./decisions.css";
+import { cities } from "./cities.ts";
+import "./cities.css";
 
 const pages = ["Simulation", "Experiments", "Saved runs"];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
-const press = [Map, Route, LayoutGrid, BusFront, BrainCircuit];
+const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
 function Modal({
   title,
   close,
@@ -127,7 +131,7 @@ function Modal({
   );
 }
 export default function Lab() {
-  const [cfg, set] = useState(response),
+  const [cfg, set] = useState(metropolis),
     [plan, assign] = useState<Plan>(emptyPlan),
     [tab, view] = useState(0),
     [page, go] = useState(0),
@@ -146,17 +150,29 @@ export default function Lab() {
     [angle, rotate] = useState(15),
     [zoom, magnify] = useState(1),
     [home, recenter] = useState(0),
-    [camera, lens] = useState<"Map" | "Drone" | "Ride">("Map"),
+    [camera, lens] = useState<"Map" | "Drone" | "Ride" | "Tour" | "Street">(
+      "Map",
+    ),
     [layer, layers] = useState(true),
     [heat, density] = useState(false),
     [forecast, show] = useState(0),
     [alternative, compare] = useState(-1),
     [wide, expand] = useState(false);
-  const runs = useMemo(
-    () => policies.map((p) => simulate(cfg, p, undefined, plan)),
-    [cfg, plan],
-  );
-  const run = runs[index],
+  // Cache each policy for this scenario only. Large runs should not require
+  // computing four unrelated policies while editing a closure or a dispatch.
+  const replay = useMemo(() => {
+    const cache = new Map<number, ReturnType<typeof simulate>>();
+    return (i: number) => {
+      let run = cache.get(i);
+      if (!run) {
+        run = simulate(cfg, policies[i], undefined, plan);
+        cache.set(i, run);
+      }
+      return run;
+    };
+  }, [cfg, plan]);
+  const allRuns = () => policies.map((_, i) => replay(i));
+  const run = replay(index),
     f = run.frames[t],
     duration = 1100 / speed,
     policy = policies[index];
@@ -236,11 +252,13 @@ export default function Lab() {
     const orders = plan.orders?.filter(
       (o) =>
         o.number <=
-        (o.role === "Bus"
-          ? next.buses
-          : o.role === "Engine"
-            ? next.engines
-            : next.ambulances),
+        (o.role === "Helicopter"
+          ? next.aircraft
+          : o.role === "Bus"
+            ? next.buses
+            : o.role === "Engine"
+              ? next.engines
+              : next.ambulances),
     );
     if (orders && orders.length !== plan.orders?.length) {
       if (
@@ -259,7 +277,7 @@ export default function Lab() {
     return true;
   }
   function reset() {
-    set(response);
+    set(metropolis);
     assign(emptyPlan);
     seek(0);
     choose(policies.indexOf("Balanced"));
@@ -371,7 +389,7 @@ export default function Lab() {
   function saveReport() {
     report(
       cfg,
-      runs,
+      allRuns(),
       plan,
       keys.map((k) => labels[k] + " <strong>" + label(k, cfg[k]) + "</strong>"),
     );
@@ -385,7 +403,7 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V8</em>
+          Relay <em>V9</em>
         </div>
         <nav className="nav7">
           {pages.map((p, i) => {
@@ -438,7 +456,21 @@ export default function Lab() {
           <div>
             <div className="eyebrow7">
               <MapPin />
-              PORT MERIDIAN <i /> SYNTHETIC CITY
+              <label className="chooseCity9">
+                <select
+                  aria-label="City profile"
+                  value={cfg.city}
+                  onChange={(e) => config({ ...cfg, city: +e.target.value })}
+                >
+                  {options.city.map((i) => (
+                    <option key={i} value={i}>
+                      {cities[i].name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </label>{" "}
+              <i /> SYNTHETIC CITY
             </div>
             <h1>
               {["Evacuation studio", "Routing experiments", "Saved runs"][page]}
@@ -606,6 +638,7 @@ export default function Lab() {
                 </div>
                 <div className="stage">
                   <Waterfront
+                    key={cfg.city}
                     {...{
                       mode,
                       plan,
@@ -676,6 +709,27 @@ export default function Lab() {
                     >
                       Drone
                     </button>
+                    {tab === 0 && (
+                      <>
+                        {(["Street", "Tour"] as const).map((view) => (
+                          <button
+                            key={view}
+                            aria-pressed={camera === view}
+                            title={
+                              view === "Street"
+                                ? "Street view at the selected junction"
+                                : "Orbit the city during playback"
+                            }
+                            onClick={() => {
+                              flat(false);
+                              lens(view);
+                            }}
+                          >
+                            {view}
+                          </button>
+                        ))}
+                      </>
+                    )}
                     {riding && (
                       <button
                         aria-pressed={camera === "Ride"}
@@ -688,27 +742,29 @@ export default function Lab() {
                       </button>
                     )}
                   </div>
-                  {camera !== "Ride" && (
-                    <div className="zoomnav">
-                      <button
-                        aria-label="Zoom in"
-                        disabled={zoom >= 8}
-                        onClick={() => magnify(Math.min(8, zoom + 0.5))}
-                      >
-                        <Plus />
-                      </button>
-                      <button
-                        aria-label="Zoom out"
-                        disabled={zoom <= 1}
-                        onClick={() => magnify(Math.max(1, zoom - 0.5))}
-                      >
-                        <Minus />
-                      </button>
-                      <button aria-label="Fit" title="Fit" onClick={fit}>
-                        <Focus />
-                      </button>
-                    </div>
-                  )}
+                  {camera !== "Ride" &&
+                    camera !== "Street" &&
+                    camera !== "Tour" && (
+                      <div className="zoomnav">
+                        <button
+                          aria-label="Zoom in"
+                          disabled={zoom >= 8}
+                          onClick={() => magnify(Math.min(8, zoom + 0.5))}
+                        >
+                          <Plus />
+                        </button>
+                        <button
+                          aria-label="Zoom out"
+                          disabled={zoom <= 1}
+                          onClick={() => magnify(Math.max(1, zoom - 0.5))}
+                        >
+                          <Minus />
+                        </button>
+                        <button aria-label="Fit" title="Fit" onClick={fit}>
+                          <Focus />
+                        </button>
+                      </div>
+                    )}
                   {riding ? (
                     <button className="tracking" onClick={fit}>
                       Following {riding.role} {riding.number} · {riding.status}{" "}
@@ -765,7 +821,11 @@ export default function Lab() {
                   {(heat
                     ? ["1–7 outside", "8–19 outside", "20+ outside"]
                     : [
-                        "Residents",
+                        cfg.population > 1800
+                          ? "1 in " +
+                            Math.ceil(cfg.population / 1800) +
+                            " residents"
+                          : "Residents",
                         "Slower pace",
                         "Flow",
                         "Closed",
@@ -900,6 +960,10 @@ export default function Lab() {
                       </button>
                     )}
                     <Monitor
+                      rescue={(n) => {
+                        change(3);
+                        select(n);
+                      }}
                       f={f}
                       c={cfg}
                       events={events.filter((x) => x.t <= t)}
@@ -985,6 +1049,7 @@ export default function Lab() {
                 )}
                 {tab === 3 && (
                   <Fleet
+                    key={cfg.city + "-" + cfg.aircraft}
                     {...{ f, track, plan, update }}
                     node={focus}
                     select={onMap}
@@ -1051,13 +1116,14 @@ export default function Lab() {
               window.scrollTo(0, 0);
             }}
             key={JSON.stringify([cfg, plan])}
-            {...{ cfg, plan, runs, t }}
+            runs={page === 1 ? allRuns() : null}
+            {...{ cfg, plan, t }}
           />
         </div>
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 8.0</span>
+          emergency guidance.<span>Relay 9.0</span>
         </footer>
       </div>
       {modal && (
@@ -1066,6 +1132,21 @@ export default function Lab() {
             <>
               <p>Changes recompute the full replay at the selected turn.</p>
               <div className="presets7">
+                <button
+                  onClick={() => {
+                    if (config(metropolis)) choose(4);
+                  }}
+                >
+                  V9 city
+                </button>
+                <button
+                  onClick={() => {
+                    if (config({ ...stressCity, city: cfg.city || 1 }))
+                      choose(4);
+                  }}
+                >
+                  10,000 residents
+                </button>
                 <button
                   onClick={() => {
                     if (config(response)) choose(policies.indexOf("Balanced"));
@@ -1083,7 +1164,8 @@ export default function Lab() {
                 <button
                   onClick={() =>
                     config({
-                      ...response,
+                      ...metropolis,
+                      city: 2,
                       hazard: "Wildfire",
                       weather: 0,
                       wind: -1,
@@ -1102,11 +1184,13 @@ export default function Lab() {
               </div>
               <div className="controls">{keys.map(field)}</div>
               <p>
-                Pairing is sampled among residents at the same home junction. A
-                pair leaves together and walks at the slower pace. Cascade
-                enables signal outages and secondary fires during shaking. Team
-                MAPPO coordinates ambulance and bus pickups. Balanced priority
-                applies only to the Balanced routing policy.
+                Helicopters carry up to six residents from junctions cut off
+                from shelter by road. Large runs sample map markers and count
+                every resident. Pairing is sampled among residents at the same
+                home junction. A pair leaves together and walks at the slower
+                pace. Cascade enables signal outages and secondary fires during
+                shaking. Team MAPPO coordinates ambulance and bus pickups.
+                Balanced priority applies only to the Balanced routing policy.
               </p>
               <button className="mint7" onClick={close}>
                 Done <ArrowRight />
@@ -1115,8 +1199,7 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                Keep this run or bring in an existing Relay V6, V7 or V8 JSON
-                plan.
+                Keep this run or bring in an existing Relay V6–V9 JSON plan.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />
@@ -1125,7 +1208,9 @@ export default function Lab() {
                     csv(
                       cfg,
                       plan,
-                      runs.map((r, i) => outcome(r, policies[i], cfg.seed)),
+                      allRuns().map((r, i) =>
+                        outcome(r, policies[i], cfg.seed),
+                      ),
                     )
                   }
                 >

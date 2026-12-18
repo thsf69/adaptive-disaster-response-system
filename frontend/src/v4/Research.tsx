@@ -29,7 +29,7 @@ type Metric = (typeof metrics)[number];
 export function csv(cfg: Settings, plan: Plan, results: Row[]) {
   const rows = results.map((d) => ({ ...cfg, ...serializePlan(plan), ...d }));
   download(
-    "Relay-v8-" + cfg.hazard + "-" + results.length + ".csv",
+    "Relay-v9-" + cfg.hazard + "-" + results.length + ".csv",
     "text/csv",
     [
       Object.keys(rows[0]).join(","),
@@ -209,14 +209,13 @@ export function Research({
 }: {
   cfg: Settings;
   plan: Plan;
-  runs: Run[];
+  runs: Run[] | null;
   t: number;
   review: (i: number) => void;
 }) {
   const [count, seeds] = useState(10),
     [busy, start] = useState(false),
     [rows, set] = useState<Row[]>([]);
-  const totals = runs.map((r, i) => outcome(r, policies[i], cfg.seed));
   useEffect(() => {
     if (!busy) return;
     let i = 0,
@@ -239,6 +238,8 @@ export function Research({
     id = window.setTimeout(next, 5);
     return () => window.clearTimeout(id);
   }, [busy, count, cfg, plan]);
+  if (!runs) return null;
+  const totals = runs.map((r, i) => outcome(r, policies[i], cfg.seed));
   const full = rows.length === count * policies.length;
   return (
     <div className="page7 research7">

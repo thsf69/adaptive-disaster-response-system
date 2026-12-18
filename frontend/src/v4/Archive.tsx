@@ -1,11 +1,12 @@
+import { cities } from "./cities";
 import { useState, useEffect } from "react";
 import { Archive, Cloud, HardDrive, Save, Trash2 } from "lucide-react";
 import { parseStudy } from "./planning";
 import { StudyFile } from "./Studio";
 export type Study = ReturnType<typeof parseStudy>;
 type Entry = { id: number; date: string; study: Study };
-export const payload = (s: Study) => ({ version: 8, ...s });
-const key = "relay:replays:v8";
+export const payload = (s: Study) => ({ version: 9, ...s });
+const key = "relay:replays:v9";
 const hosted =
   location.protocol === "file:" ||
   !!document.querySelector('meta[name="relay-static"]');
@@ -13,7 +14,10 @@ function validated(data: Entry[]) {
   return data.map((e) => ({
     ...e,
     study: parseStudy(
-      JSON.stringify({ version: "crowd" in e.study.cfg ? 8 : 7, ...e.study }),
+      JSON.stringify({
+        version: "city" in e.study.cfg ? 9 : "crowd" in e.study.cfg ? 8 : 7,
+        ...e.study,
+      }),
     ),
   }));
 }
@@ -39,6 +43,7 @@ export function ArchiveView({
         validated(
           JSON.parse(
             localStorage.getItem(key) ??
+              localStorage.getItem("relay:replays:v8") ??
               localStorage.getItem("relay:replays:v7") ??
               "[]",
           ),
@@ -97,7 +102,8 @@ export function ArchiveView({
                 {e.study.cfg.hazard} · {e.study.policy}
               </strong>
               <p>
-                {e.study.cfg.population} residents · Turn {e.study.turn} ·{" "}
+                {cities[e.study.cfg.city].name} · {e.study.cfg.population}{" "}
+                residents · Turn {e.study.turn} ·{" "}
                 {new Date(e.date).toLocaleString()}
               </p>
             </div>

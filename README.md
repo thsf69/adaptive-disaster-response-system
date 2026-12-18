@@ -4,25 +4,58 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
-## Relay V8 · Port Meridian
+## Relay V9 · City simulation and air rescue
 
-Port Meridian has 96 junctions, 163 street segments, three river bridges and four shelters. A 30-turn replay runs in the browser. FastAPI can add PostgreSQL storage and the older V3 Mesa lab. There are no live feeds or real street locations.
+Start with **Port Meridian → Compound → Balanced**. At turn 4, **Air rescue** shows 21 people cut off by road. Select **Inspect J18** to open Fleet with a helicopter and a destination selected. Send a manual order or leave automatic dispatch enabled. Advance the timeline to see when passengers are admitted. [relay-v9.json](examples/relay-v9.json) restores this starting point.
+
+### Pick a city
+
+Use the city selector above **Evacuation studio**. The three synthetic cities share a 96-junction coordinate grid, 163 indexed segments, three bridges and four shelter locations. Keeping identifiers stable allows the same street edits in different scenarios. A blocked hillside or freight segment is permanently unavailable in that city. Terrain affects the model while ground geometry uses a common flat street grid. No geographic data is required.
+
+| City | What changes | Sheltered by T30 | Peak cut off | Admitted by air |
+| --- | --- | ---: | ---: | ---: |
+| Port Meridian | Tidal flats, western apartments and waterfront factories | 1,119 | 53 | 14 |
+| Cedar Heights | A wooded ridge, restricted crossings and a steeper drainage gradient | 1,173 | 104 | 15 |
+| Ironhaven | A low basin, slower drainage and a freight corridor | 1,013 | 116 | 16 |
+
+These runs use the V9 preset, seed 42, 1,200 residents, Balanced routing and no manual edits. Changing cities also changes home distributions. Air admissions are included in sheltered totals. The samples show differences between scenarios, without establishing a policy advantage.
+
+- **Facilities** include hospitals, schools and factories. Open **Inspect facilities** to see damage and inspect the junction at the northwest corner of each block. Hospitals have greater modeled resistance. Factories have lower resistance and extra fuel in adjacent cells. These buildings have no independent treatment or student populations.
+- **Water** enters through rain and overtopping along the river. Each turn includes drainage and three simultaneous downhill transfers driven by terrain plus accumulated water. Outflow is capped at available water. The ledger tracks inflow, drainage and storage before display saturation. Road closures do not block runoff.
+- **Fire and smoke** spread from the previous turn, with finite fuel, directional wind, rain, surface water and fire engine suppression. Smoke drifts laterally and contributes up to 0.55 to risk. Fire and surface runoff stop at the river. The quake and rainfall schedules remain scripted. The four-turn predictor and learned dispatch policies retain their V8 weights. Their V8 accuracy estimates do not transfer to these new hazard rules.
+- **Traffic** serves longer waits first, with ID as a tie breaker. A junction with three queued vehicles blocks further entry. Busy signals periodically reserve a walking phase based on previous crossing demand. Civilian traffic yields on both approaches during this phase. A signal outage takes precedence. The inspector shows waiting vehicles and current hazard levels.
+- **Air rescue** counts people on the ground who have no road path to any active shelter, regardless of bed availability. Aircraft rank departure-ready groups by risk, waiting time, size and distance. They can fly one horizontal or vertical grid step per turn across closures. A helicopter carries six and boards pairs together. A manual order can send it to a junction but pickups require isolation at arrival. Air passengers remain outside and exposed until admitted using the same remaining bed and intake budgets as ground arrivals. Weather, fuel, flight safety, medical outcomes and real travel times are outside the model.
+- **Cameras** in WebGL2 include **Street** at a selected junction or the central bridge and **Tour** for an orbit during replay. **Fleet → Helicopter → Ride** follows a flight. A Canvas fallback retains city selection, landmarks, rescue tracking and road planning without the perspective cameras.
+
+### Population stress test
+
+Select **Port Meridian → Settings → 10,000 residents → Done** with an empty plan. This preset uses 144 civilian vehicles, four buses, four helicopters, 2,800 beds and 160 admissions per turn at each shelter. Street capacity stays fixed. All 10,000 residents are modeled individually for 30 transitions. The map displays one in six walking markers, while the counts, density layer and individual traces use the full population. Enter an ID in **Decisions** and press Enter to inspect a specific resident. Experiments and full exports compute the other policies on demand and can take longer on slower devices.
+
+| Policy | Sheltered | Exposure in person-turns | Admitted by air |
+| --- | ---: | ---: | ---: |
+| Forecast | 3,681 | 52,341 | 60 |
+| Reactive | 3,696 | 54,575 | 60 |
+| Distance | 3,527 | 69,672 | 54 |
+| Adaptive | 3,773 | 60,691 | 61 |
+| Balanced | 3,775 | 57,182 | 61 |
+
+These seed 42 results illustrate a tradeoff between admissions and exposure. Bed supply exceeds population in this example, yet congested roads and cutoffs limit arrivals. Use **Export → Results CSV** to reproduce the five summaries. All intensities, risk thresholds, traffic limits and mission rules are illustrative. The model has no operational validation.
 
 ### Explore a route
 
-Open **Simulation → Decisions**. In the default run at turn 4, resident #642 and their partner are at J31. The assigned path to Site B is solid teal. A dashed gold line shows an alternative. Pick Site C to compare it, expand **Score breakdown**, then advance one turn. Each explanation uses that household’s actual bed availability, route costs and decision at the displayed turn. The path shows the plan for this turn. Subsequent turns can change the assignment. **Districts** shows the journey that actually occurred.
+Select **Settings → V8 response → Done**, then **Simulation → Decisions**. In this legacy run at turn 4, resident #642 and their partner are at J31. The assigned path to Site B is solid teal. A dashed gold line shows an alternative. Pick Site C to compare it, expand **Score breakdown**, then advance one turn. Each explanation uses that household’s actual bed availability, route costs and decision at the displayed turn. The path shows the plan for this turn. Subsequent turns can change the assignment. **Districts** shows the journey that actually occurred.
 
 Use **Routing objective** to try **Balanced**, **Lower exposure** or **Fewer queues**. Changing an objective switches to Balanced routing and reruns the whole scenario. The priority changes penalties, with no guarantee that the chosen outcome improves. The risk buttons show current intensity or its projected value two or four turns ahead. Use **Find a route** if the selected resident is already sheltered or has no walking assignment. [relay-v8.json](examples/relay-v8.json) restores this example.
 
 ### First study
 
-1. Open **Simulation** and press **Run**. The studio opens at turn 4 with 1,200 residents, 48 civilian vehicles and two buses. Pause at the aftershock on turn 7. Click an incident to revisit it or pick a shelter to inspect its approaches.
+1. Open **Simulation** and press **Run**. The studio opens at turn 4 with 1,200 residents, 72 civilian vehicles, two buses and two helicopters. Pause at the aftershock on turn 7. Click an incident to revisit it or pick a shelter to inspect its approaches.
 2. Choose **Fleet**, select a blue bus and use **Ride** to follow it. Click the tracking label to return. Choose a junction and duration to give a manual order. Passengers finish their trip first. A blocked unit waits and an expired order releases the unit. An order cannot guarantee arrival.
 3. Open **Road plan** to close a segment or compare intake team placements. **Districts** traces any resident from home to their last observed location. To try a ready-made plan, use **Export → Load plan** with [urban-response.json](examples/urban-response.json).
 4. Open **Experiments → Run 10 seeds**. Compare the five routing policies on identical initial populations. Choose two policies and a measure to see each matched difference. Select a policy under the arrival curve to return to its replay for the selected starting seed.
 5. Use **Saved runs → Save snapshot** to preserve the inputs locally. **Export** also offers portable JSON, a CSV of five summaries and a printable HTML study report. The report covers one seed. The experiment panel exports every run in its batch.
 
-**Settings** holds 23 controls. The V8 preset selects Balanced routing, Team MAPPO and moderate crowd response. Urban V7 restores Forecast with demand dispatch and disables crowd response. **Classic V6** turns these additions off. Presets update the scenario while retaining compatible plan edits. **Reset** clears the plan and restores the V8 scenario at turn zero. Use the timeline or the left and right arrow keys to step, space to play or pause, and Escape to close the active overlay. Keyboard shortcuts leave focused controls alone.
+**Settings** holds 25 controls. The V8 preset selects Balanced routing, Team MAPPO and moderate crowd response. Urban V7 restores Forecast with demand dispatch and disables crowd response. **Classic V6** turns these additions off. Presets update the scenario while retaining compatible plan edits. **Reset** clears the plan and restores the V9 scenario at turn zero. Use the timeline or the left and right arrow keys to step, space to play or pause, and Escape to close the active overlay. Keyboard shortcuts leave focused controls alone.
 
 With WebGL2, the map supports pan, zoom, overhead view, rotation, expansion, drone view and vehicle cameras. **Layers** controls walking markers and pedestrian flow, crowd density, two- and four-turn forecasts and lighting. The simpler canvas map retains playback, rotation, junction inspection, vehicle tracking and planning. Lighting changes presentation only.
 
@@ -107,25 +140,25 @@ The placement tool directly simulates all five choices. Select **Most sheltered*
 - Pick any street on the map or use the road list. The selected turn is the start. Close it for 1, 3, 5 or 10 turns or until the simulation ends. A scheduled closure blocks pedestrians and all responder travel in both directions. Existing hazards, bridge closures or debris can keep it closed after expiry. Use the schedule to revisit or remove an edit. Changes recompute the complete replay deterministically.
 - The interface displays inclusive turn ranges. Internally each interval includes `from` and excludes `until`. Movement takes place at turns 0–29. A maximum of 24 scheduled closures is supported. Overlapping intervals on a single road are rejected. Adjacent intervals are allowed.
 - **Districts** groups residents by their starting junction in six groups of four columns by four rows. Counts stay with the home district throughout travel. Risk is measured at current locations. Click a district for the highest-risk resident still outside, if any. Pick a resident by ID or click a step to jump to that turn. The route is a trace of simulated movements through admission or turn 30. The dashed section shows subsequent steps in this replay and is never used by the controller.
-- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V6, V7 and V8 files up to 64 KiB are accepted. The V6 and V7 readers restore legacy settings. V8 reads the previous browser archive until the first V8 save, keeping the V7 copy intact. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
+- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V6 through V9 files up to 64 KiB are accepted. Earlier plans use the classic model with aircraft disabled. V9 reads the V8 or V7 archive until the first V9 save, keeping older copies intact. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
 - Browser storage holds up to 25 snapshots for the current origin. Restore recomputes all frames with the installed simulator. Local storage availability for a standalone file varies by browser. Use JSON for long-term storage.
-- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 and V8 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
+- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 through V9 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
 
 ### Model assumptions
 
-- **Households** sample residents at each home junction. The pairing percentage controls eligibility. An unmatched resident travels alone. Pairs wait for both people to be ready and move at the slower pace. Reservations, crossings and admissions require room for both. Pairs walk throughout this version.
+- **Households** sample residents at each home junction. The pairing percentage controls eligibility. An unmatched resident travels alone. Pairs wait for both people to be ready and move at the slower pace. Reservations, crossings and admissions require room for both. Pairs can also travel together by helicopter.
 - **Civilian traffic** consists of independent cars and motorcycles circulating between shelter junctions. They carry no members of the evacuation population. At most one vehicle enters a destination junction or uses an undirected link during a turn. Twelve signals alternate movement axes. A signal outage applies a deterministic stop-and-yield rule. A moving car removes up to three pedestrian slots and a motorcycle removes one after weather and before opposing flow. Vehicle waits count cumulative stationary vehicle-turns.
 - **Cascading effects** use local shaking to disable signals for four turns after a qualifying shock and trigger delayed secondary fires at up to three locations. Suppression, water, wind and rain affect heat. These are illustrative rules.
 - **Buses** collect up to 18 ready, unpaired residents at a pickup junction. The Demand dispatcher considers demand, risk and travel cost. Ambulances take slower unpaired residents. Both share bed and admission constraints. Passengers waiting onboard remain outside and exposed until admission.
 - **Adaptive routing** repairs reverse shortest paths to each shelter using Lifelong Planning A* with a zero heuristic. Each cost combines street length, 3.5 times the larger of current and predicted endpoint risks, a congestion penalty capped at 3 from prior demand relative to remaining capacity, and 0.09 per slot taken by civilian traffic. A* with a straight-line lower bound routes empty response vehicles to targets. Positive costs and closures are tested against Dijkstra. Shortest paths do not guarantee a globally optimal evacuation.
 
-- Each resident has a persistent ID, a seeded starting junction, a departure turn from 0 to 3, a mobility class and a queue history. Homes are more concentrated in the west and south. Slower walkers rest for one turn after a move. Their proportion is a sampling probability. Figures can overlap in a crowd.
+- Each resident has a persistent ID, a seeded starting junction, a departure turn from 0 to 3, a mobility class and a queue history. Home weights depend on the city. Slower walkers rest for one turn after a move. Their proportion is a sampling probability. Figures can overlap in a crowd.
 - Each road shares pedestrian capacity across both directions. Dry capacity is 15 on local roads, 24 on avenues and 13 on bridges. At endpoint risk 0.48 the multiplier drops to 0.55. The rain multiplier is 1 minus 0.26 times rain intensity. Round down after applying both multipliers. Opposing requests cut the result by another 20%, rounded down. Risk of at least 0.84 at either endpoint closes the road to everyone.
-- Flood intensity rises along the river and recedes after turn 17. Earthquake intensity decays between shocks. Compound uses the maximum of flood, earthquake and any secondary fire risk. Wind can move a wildfire east or west. Rain follows a synthetic wave until turn 24, raising flood levels and dampening fire. These intensities have no physical units.
-- Shaking and heat accumulate damage on developed blocks. Each block has a fixed resistance. Visible damage starts above 28% and full collapse closes the northern road with debris for the rest of the run. This is a block-level rule with illustrative 3D geometry. It does not model structural mechanics, injuries or individual building occupancy.
+- In Meridian Classic, flood intensity rises along the river and recedes after turn 17. Earthquake intensity decays between shocks. Compound uses the maximum of flood, earthquake and any secondary fire or smoke risk. Wind can move a wildfire east or west. Rain follows a synthetic wave until turn 24, raising flood levels and dampening fire. These intensities have no physical units.
+- Shaking, heat and, in V9 cities, sustained flooding accumulate damage on developed blocks. Each block has a fixed resistance. Visible damage starts above 28% and full collapse closes the northern road with debris for the rest of the run. This is a block-level rule with illustrative 3D geometry. It does not model structural mechanics, injuries or individual building occupancy.
 - Distance minimizes street length. Reactive adds four times peak endpoint risk and prior pedestrian flow divided by base capacity. Forecast substitutes an extrapolation of the last observed risk change over two turns, clipped to [0,1]. All obey current closures. The **Forecast +2** overlay changes the hazard display without moving people into the future.
-- Ambulances collect up to four departure-ready slower residents at their own junction. Riders have priority for temporary bed reservations and admission slots. Walkers then compete by descending risk, previous wait and ascending ID. At an intake halt, existing occupants stay inside. People without accessible space keep trying. All responders travel at most one open edge per turn on a separate service lane. Travel times are independent of edge length.
-- Fire engines choose a reachable staging junction at or adjacent to a fire. A spray reduces the next turn's intensity by up to 0.42 at the target and 0.085 at each neighboring junction. Remaining suppression decays by 26% per turn. Suppression changes the local hazard field, while the underlying wind-driven front remains scripted.
+- Ambulances collect up to four departure-ready slower residents at their own junction. Riders have priority for temporary bed reservations and admission slots. Walkers then compete by descending risk, previous wait and ascending ID. At an intake halt, existing occupants stay inside. People without accessible space keep trying. Ground responders travel at most one open edge per turn on a separate service lane. Travel times are independent of edge length.
+- Fire engines choose a reachable staging junction at or adjacent to a fire. A spray reduces the next turn's intensity by up to 0.42 at the target and 0.085 at each neighboring junction. Remaining suppression decays by 26% per turn. Meridian Classic uses a scripted fire front. V9 suppression also affects subsequent spread.
 - Default crews respond to bottlenecks by excess demand and travel cost. A crew at a road endpoint can add nine crossing slots for the turn. Each road can have at most one crew. Dispatch is reconsidered every turn.
 - Counts describe the start of the displayed turn. Planned actions describe the next transition. Exposure counts outside person-turns at risk ≥ 0.5, including riders. Queue turns sum residents delayed by roads or shelter intake. Neither is a health outcome.
 
@@ -159,7 +192,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V8
+### Build and test V9
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -171,10 +204,10 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v8.html
+python standalone.py Relay-v9.html
 ```
 
-The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the two PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
+The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the three PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
 
 ```sh
 python -m pip install playwright
@@ -188,7 +221,7 @@ These check urban workflows, planning and V3 parity respectively. Set `CHROMIUM`
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V8 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V9 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -246,6 +279,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v8.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v9.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

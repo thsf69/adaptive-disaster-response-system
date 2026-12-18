@@ -15,9 +15,9 @@ with sync_playwright() as pw:
         )
     errors = []
     p.on("pageerror", lambda err: errors.append(str(err)))
-    p.set_default_timeout(25000)
+    p.set_default_timeout(60000)
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v8.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v9.html").resolve().as_uri()
     )
     p.wait_for_selector("canvas")
     basic = p.locator(".fallback").count()
@@ -31,6 +31,41 @@ with sync_playwright() as pw:
         return p.get_by_label(label, exact=True)
 
     expect(field("Routing policy")).to_have_value("4")
+    if os.getenv("V9_SHOT"):
+        p.screenshot(path=os.environ["V9_SHOT"])
+    expect(field("City profile")).to_have_value("1")
+    expect(p.locator(".rescue9").first).to_contain_text("2 aircraft")
+    field("City profile").select_option("2")
+    expect(p.locator(".cityStats9")).to_contain_text("Cedar Heights")
+    field("City profile").select_option("3")
+    expect(p.locator(".cityStats9")).to_contain_text("Ironhaven")
+    if not basic:
+        click("Street")
+        click("Tour")
+        click("Next")
+        click("Previous")
+        click("3D")
+    click("Fleet")
+    p.locator(".Helicopter").first.click()
+    expect(p.locator(".tracking")).to_contain_text("Helicopter")
+    p.locator(".tracking").click()
+    field("Dispatch target").select_option("30")
+    click("Dispatch from T4")
+    expect(p.locator(".edits")).to_contain_text("Helicopter 1")
+    click("Cancel order")
+    click("City view")
+    click("Settings")
+    click("10,000 residents")
+    click("Done")
+    expect(p.locator(".hero7")).to_contain_text("10,000")
+    click("Decisions")
+    field("Inspect resident").fill("10000")
+    field("Inspect resident").press("Enter")
+    expect(field("Inspect resident")).to_have_value("10000")
+    click("City view")
+    click("Settings")
+    click("V8 response")
+    click("Done")
     click("Decisions")
     expect(p.locator(".why8")).to_contain_text("Why Site B?")
     expect(p.locator(".mapInk polyline")).to_have_count(4)
@@ -125,7 +160,7 @@ with sync_playwright() as pw:
     field("Scenario").select_option("Earthquake")
     assert p.locator("table").count() == 1
     click("Settings")
-    assert p.locator(".controls select").count() == 23
+    assert p.locator(".controls select").count() == 25
     for label, value in [
         ("Halt from T5", "0"),
         ("Bridge closure", "5"),

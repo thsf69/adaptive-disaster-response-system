@@ -5,6 +5,14 @@ export function outcome(run: Run, policy: Policy, seed: number) {
     ...summary(run),
     seed,
     policy,
+    byAir: end.rescued,
+    peakStranded: Math.max(
+      ...run.frames.map((f) => f.stranded.reduce((a, b) => a + b, 0)),
+    ),
+    crossingStops: run.frames.reduce(
+      (s, f) => s + f.traffic.filter((v) => v.status === "Crosswalk").length,
+      0,
+    ),
     byBus: end.busSafe,
     trafficWait: end.trafficWait,
     slowSheltered: end.slowSafe,

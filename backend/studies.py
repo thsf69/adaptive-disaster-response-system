@@ -1,4 +1,4 @@
-"""Portable V7 and V8 replay inputs. Use only on a private development server."""
+"""Portable V7–V9 replay inputs. Use only on a private development server."""
 
 import os
 from typing import Literal
@@ -17,26 +17,28 @@ class Strict(BaseModel):
 class Config(Strict):
     hazard: Literal["Flood", "Wildfire", "Earthquake", "Compound"]
     seed: Literal[42, 73, 99, 121, 181]
-    population: Literal[600, 1200, 1800]
-    beds: Literal[220, 340, 480]
+    population: Literal[600, 1200, 1800, 5000, 10000]
+    beds: Literal[220, 340, 480, 1400, 2800]
     slow: Literal[0, 10, 25, 50]
     severity: Literal[1, 2, 3]
     outage: int = Field(ge=-1, le=3)
     teams: Literal[0, 1, 3, 5]
     wind: int = Field(ge=-1, le=1)
     bridge: Literal[-1, 2, 5, 9]
-    intake: Literal[12, 24, 36, 60]
+    intake: Literal[12, 24, 36, 60, 100, 160]
     ambulances: Literal[0, 2, 4, 6]
     engines: Literal[0, 1, 2, 4]
     damage: Literal[0, 1]
     weather: Literal[0, 1, 2]
     dispatch: Literal[0, 1]
     buses: Literal[0, 1, 2, 4]
-    traffic: Literal[0, 24, 48, 72]
+    traffic: Literal[0, 24, 48, 72, 144]
     families: Literal[0, 15, 30, 50]
     cascade: Literal[0, 1]
     busPolicy: Literal[0, 1, 2]
     priority: Literal[0, 1, 2] = 0
+    city: Literal[0, 1, 2, 3] = 0
+    aircraft: Literal[0, 1, 2, 4] = 0
     crowd: Literal[0, 1, 2] = 0
 
 
@@ -50,7 +52,7 @@ class Closure(Interval):
 
 
 class Order(Interval):
-    role: Literal["Ambulance", "Bus", "Engine"]
+    role: Literal["Ambulance", "Bus", "Engine", "Helicopter"]
     number: int = Field(ge=1, le=6)
     node: int = Field(ge=0, le=95)
 
@@ -63,7 +65,7 @@ class Plan(Strict):
 
 
 class Study(Strict):
-    version: Literal[7, 8]
+    version: Literal[7, 8, 9]
     turn: int = Field(ge=0, le=30)
     policy: Literal["Forecast", "Reactive", "Distance", "Adaptive", "Balanced"]
     cfg: Config
@@ -78,9 +80,21 @@ class Study(Strict):
             or new_settings.intersection(self.cfg.model_fields_set)
         ):
             raise ValueError("Use V8 for advanced settings")
-        if self.version == 8 and not new_settings.issubset(self.cfg.model_fields_set):
+        if self.version >= 8 and not new_settings.issubset(self.cfg.model_fields_set):
             raise ValueError("Missing routing or behavior settings")
+        fields = {"city", "aircraft"}
+        if self.version == 9 and not fields.issubset(self.cfg.model_fields_set):
+            raise ValueError("Missing city or aircraft settings")
+        if self.version < 9 and (
+            fields.intersection(self.cfg.model_fields_set)
+            or self.cfg.population > 1800
+            or self.cfg.beds > 480
+            or self.cfg.intake > 60
+            or self.cfg.traffic > 72
+        ):
+            raise ValueError("Use V9 for city simulation")
         counts = {
+            "Helicopter": self.cfg.aircraft,
             "Ambulance": self.cfg.ambulances,
             "Engine": self.cfg.engines,
             "Bus": self.cfg.buses,

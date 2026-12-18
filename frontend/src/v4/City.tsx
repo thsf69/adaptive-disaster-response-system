@@ -1,3 +1,4 @@
+import { landmark, wooded } from "./cities.ts";
 import { useEffect, useRef } from "react";
 import { drawOverlay, type MapState } from "./mapLayers";
 import { links, sites, nodes, type Run } from "./model";
@@ -147,7 +148,16 @@ function draw(
     if (!v) return;
     const [x, y] = p(base(i)),
       g = ctx.createRadialGradient(x, y, 0, x, y, scale * 0.99);
-    g.addColorStop(0, "rgba(255,87,38," + v * 0.65 + ")");
+    const h = f.hazards[i];
+    const tint =
+      h.water >= v
+        ? "40,177,255"
+        : h.fire >= v
+          ? "255,106,30"
+          : h.smoke * 0.55 >= v
+            ? "167,161,156"
+            : "255,94,48";
+    g.addColorStop(0, "rgba(" + tint + "," + v * 0.78 + ")");
     g.addColorStop(1, "transparent");
     ctx.fillStyle = g;
     ctx.fillRect(x - scale, y - scale, 2 * scale, 2 * scale);
@@ -188,7 +198,43 @@ function draw(
           "#d1e4ec5e",
         );
     };
-    if (k % 9 === 4) {
+    const use = landmark(run.city, k);
+    if (use === "Hospital") {
+      box(x + 0.14, y + 0.15, 0.71, 0.64, 0.4, "#e7eef0", "#54829b", "#427083");
+      path(face(x + 0.28, y + 0.406, 0.42, 0.115, 0.41), "#e84641");
+      path(face(x + 0.434, y + 0.25, 0.115, 0.42, 0.41), "#e84641");
+    } else if (use === "School") {
+      box(x + 0.15, y + 0.15, 0.7, 0.27, 0.3, "#f3b17e", "#a95846", "#754136");
+      path(face(x + 0.17, y + 0.51, 0.66, 0.32, 0.02), "#52a794", "#cdefe8");
+      path(face(x + 0.49, y + 0.51, 0.02, 0.32, 0.03), "#cdefe8");
+    } else if (use === "Industry") {
+      for (const dx of [0.16, 0.53])
+        box(
+          x + dx,
+          y + 0.14,
+          0.31,
+          0.69,
+          0.19,
+          "#a99481",
+          "#936345",
+          "#724933",
+        );
+      box(x + 0.22, y + 0.22, 0.1, 0.1, 0.58, "#ffab78", "#ad604d", "#7e4940");
+    } else if (wooded(run.city, k)) {
+      path(face(x + 0.12, y + 0.12, 0.76, 0.76, 0.01), "#265449");
+      for (const dx of [0.17, 0.49])
+        for (const dy of [0.17, 0.49])
+          box(
+            x + dx,
+            y + dy,
+            0.25,
+            0.25,
+            0.23,
+            "#428468",
+            "#256554",
+            "#225846",
+          );
+    } else if (k % 9 === 4) {
       path(
         face(x + 0.14, y + 0.14, 0.72, 0.72, 0),
         rgb([35, 91, 85], [240, 87, 43], v),
@@ -234,7 +280,8 @@ function draw(
   }
   if (layer)
     f.positions.forEach((n, i) => {
-      if (n < 0 || f.riding[i] >= 0) return;
+      if (n < 0 || f.riding[i] >= 0 || i % Math.ceil(run.people.length / 1800))
+        return;
       const person = run.people[i],
         to = run.frames[t + 1]?.positions[i] ?? n;
       const end = base(to < 0 ? person.node : to),
@@ -249,6 +296,13 @@ function draw(
       ctx.arc(x, y, 1.8, 0, Math.PI * 2);
       ctx.fill();
     });
+  f.lights.forEach((signal, i) => {
+    if (signal < 2) return;
+    const [x, y] = p(base(i));
+    ctx.fillStyle = signal === 3 ? "#77fca7" : "#ffb360";
+    for (let d = -1; d <= 1; d++) ctx.fillRect(x - 8 + 4 * d, y - 10, 2, 6);
+  });
+  const queue = nodes.map(() => 0);
   f.traffic.forEach((v) => {
     const a = base(v.node),
       b = base(v.to);
@@ -257,8 +311,13 @@ function draw(
       mix(a[1], b[1], progress),
       0.05,
     ]);
-    ctx.fillStyle = v.bike ? "#f0d38a" : "#78d8ff";
-    ctx.fillRect(x - 3, y - 2, v.bike ? 3 : 6, 4);
+    ctx.fillStyle = v.wait >= 2 ? "#ff7851" : v.bike ? "#f0d38a" : "#78d8ff";
+    ctx.fillRect(
+      x - 3 - (v.to === v.node ? 7 * queue[v.node]++ : 0),
+      y - 2,
+      v.bike ? 3 : 6,
+      4,
+    );
   });
   for (const unit of [...f.responders, ...f.vehicles]) {
     const start = base(unit.node),
@@ -269,6 +328,21 @@ function draw(
       0.17,
     ]);
     const kind = "role" in unit ? unit.role : "Crew";
+    if (kind === "Helicopter") {
+      ctx.save();
+      ctx.translate(x, y - 25);
+      ctx.fillStyle = "#ffc45c";
+      ctx.fillRect(-9, -5, 17, 11);
+      ctx.fillRect(-18, -2, 12, 3);
+      ctx.fillStyle = "#0f3146";
+      ctx.fillRect(2, -4, 5, 8);
+      ctx.rotate(progress * 15);
+      ctx.fillStyle = "#e5efff";
+      ctx.fillRect(-16, -1, 32, 2);
+      ctx.fillRect(-1, -16, 2, 32);
+      ctx.restore();
+      continue;
+    }
     ctx.fillStyle =
       kind === "Bus"
         ? "#45adff"

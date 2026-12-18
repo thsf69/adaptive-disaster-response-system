@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import {
   UsersRound,
+  Plane,
   TriangleAlert,
   Ambulance,
   Route,
@@ -26,6 +27,7 @@ import {
   MapPin,
   ChevronDown,
 } from "lucide-react";
+import { cities, junction } from "./cities.ts";
 import { siteName, street } from "./planning";
 export const num = (n: number) => n.toLocaleString("en-US");
 export function alerts(run: Run, c: Settings, plan: Plan) {
@@ -34,6 +36,8 @@ export function alerts(run: Run, c: Settings, plan: Plan) {
     const prior = run.frames[t - 1];
     const push = (label: string, node: number, kind = "alert") =>
       list.push({ t, label, node, kind });
+    if (prior && f.rescued > prior.rescued)
+      push(f.rescued - prior.rescued + " admitted by air", -1, "status");
     if (!t) push(c.hazard + " scenario started", -1, "status");
     if (t === 7 && f.hazards.some((h) => h.quake > 0))
       push("Aftershock in East Heights", 31);
@@ -89,6 +93,7 @@ export function alerts(run: Run, c: Settings, plan: Plan) {
   return list.reverse();
 }
 export function Monitor({
+  rescue,
   f,
   c,
   events,
@@ -96,6 +101,7 @@ export function Monitor({
 }: {
   f: Frame;
   c: Settings;
+  rescue: (n: number) => void;
   events: ReturnType<typeof alerts>;
   jump: (t: number, n: number) => void;
 }) {
@@ -153,6 +159,31 @@ export function Monitor({
           </div>
         </div>
       </section>
+      {(c.city > 0 || c.aircraft > 0) && (
+        <section className="rescue9">
+          <h2>
+            <Plane /> Air rescue <small>{c.aircraft} aircraft</small>
+          </h2>
+          <div>
+            <span>
+              Cut off <b>{num(f.stranded.reduce((s, v) => s + v, 0))}</b>
+            </span>
+            <span>
+              Admitted by air <b>{f.rescued}</b>
+            </span>
+          </div>
+          {f.stranded.some(Boolean) && f.t < turns && (
+            <button
+              onClick={() =>
+                rescue(f.stranded.indexOf(Math.max(...f.stranded)))
+              }
+            >
+              Inspect J{f.stranded.indexOf(Math.max(...f.stranded)) + 1} ·{" "}
+              {Math.max(...f.stranded)} cut off <ChevronRight />
+            </button>
+          )}
+        </section>
+      )}
       <section className="shelters7">
         <h2>
           Shelter occupancy <small>{num(c.beds * 4)} beds</small>
@@ -189,6 +220,44 @@ export function Monitor({
           );
         })}
       </section>
+      {c.city > 0 && (
+        <section className="rescue9 cityStats9">
+          <h2>
+            <Building2 />
+            {cities[c.city].name}
+          </h2>
+          <p>{cities[c.city].profile}</p>
+          <div>
+            <span>
+              Walk signals <b>{f.lights.filter((l) => l === 3).length}</b>
+            </span>
+            <span>
+              Waiting 2+ turns{" "}
+              <b>{f.traffic.filter((v) => v.wait >= 2).length}</b>
+            </span>
+          </div>
+          <details>
+            <summary>Inspect facilities</summary>
+            {(["hospital", "school", "industry"] as const).flatMap((kind) =>
+              cities[c.city][kind].map((block, i) => (
+                <button key={block} onClick={() => jump(f.t, junction(block))}>
+                  <span>
+                    {
+                      {
+                        hospital: "Hospital",
+                        school: "School",
+                        industry: "Factory",
+                      }[kind]
+                    }{" "}
+                    {i + 1} · J{junction(block) + 1}
+                  </span>
+                  {Math.round(100 * f.damage[block])}% damage
+                </button>
+              )),
+            )}
+          </details>
+        </section>
+      )}
       <section className="events7">
         <h2>
           <Radio />
@@ -240,6 +309,18 @@ export function Inspector({
         {Math.round(f.risk[node] * 100)}% · Forecast{" "}
         {Math.round(f.prediction[node] * 100)}%
       </p>
+      <p>
+        {f.stranded[node]} cut off ·{" "}
+        {f.traffic.filter((v) => v.node === node && v.wait > 0).length} waiting
+        vehicles{f.lights[node] === 3 ? " · Walk signal" : ""}
+      </p>
+      {f.runoff && (
+        <p>
+          Water {Math.round(f.hazards[node].water * 100)}% · Fire{" "}
+          {Math.round(f.hazards[node].fire * 100)}% · Smoke{" "}
+          {Math.round(f.hazards[node].smoke * 100)}%
+        </p>
+      )}
       <div className="routes">
         {links.map(([a, b], k) => {
           if (node !== a && node !== b) return null;
@@ -283,7 +364,14 @@ export function Fleet({
   node: number;
   select: (i: number) => void;
 }) {
-  const [choice, which] = useState(0),
+  const [choice, which] = useState(() =>
+      node >= 0 && f.stranded[node]
+        ? Math.max(
+            0,
+            f.responders.findIndex((v) => v.role === "Helicopter"),
+          )
+        : 0,
+    ),
     [duration, hold] = useState(5);
   const v = f.responders[choice] ?? f.responders[0],
     orders = plan.orders ?? [];
@@ -378,6 +466,8 @@ export function Fleet({
                     : "Dispatch from T" + f.t}
             </button>
             <p>
+              {v.role === "Helicopter" &&
+                "Aircraft pick up ready residents only while road access is cut off. "}
               Passengers finish their trip first. Orders expire on schedule even
               if access is blocked.
             </p>
@@ -385,7 +475,8 @@ export function Fleet({
         )}
         {!v && (
           <p>
-            Enable buses, ambulances or engines in Settings to assign a unit.
+            Enable helicopters, buses, ambulances or engines in Settings to
+            assign a unit.
           </p>
         )}
         <div className="edits">
@@ -447,7 +538,9 @@ export function Fleet({
                 follow(i);
               }}
             >
-              {car.role === "Bus" ? (
+              {car.role === "Helicopter" ? (
+                <Plane />
+              ) : car.role === "Bus" ? (
                 <BusFront />
               ) : car.role === "Engine" ? (
                 <Flame />
@@ -466,7 +559,11 @@ export function Fleet({
                     : " · " +
                       car.passengers.length +
                       "/" +
-                      (car.role === "Bus" ? 18 : 4)}
+                      (car.role === "Bus"
+                        ? 18
+                        : car.role === "Helicopter"
+                          ? 6
+                          : 4)}
                 </span>
               </div>
               <ScanLine />

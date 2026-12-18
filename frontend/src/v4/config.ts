@@ -1,5 +1,8 @@
+import { cities } from "./cities.ts";
 import type { Settings } from "./model";
 export const labels: Record<keyof Settings, string> = {
+  city: "City",
+  aircraft: "Rescue helicopters",
   hazard: "Scenario",
   severity: "Severity",
   population: "Residents",
@@ -26,6 +29,8 @@ export const labels: Record<keyof Settings, string> = {
 };
 export const label = (k: string, v: string | number) => {
   switch (k) {
+    case "city":
+      return cities[+v].name;
     case "bridge":
       return (
         { "-1": "None", "2": "West", "5": "Central", "9": "East" } as Record<

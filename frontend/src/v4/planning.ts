@@ -166,13 +166,13 @@ export function* evaluate(cfg: Settings, policy: Policy, plan: Plan) {
 export const options = {
   hazard: ["Flood", "Wildfire", "Earthquake", "Compound"],
   severity: [1, 2, 3],
-  population: [600, 1200, 1800],
-  beds: [220, 340, 480],
+  population: [600, 1200, 1800, 5000, 10000],
+  beds: [220, 340, 480, 1400, 2800],
   slow: [0, 10, 25, 50],
   teams: [0, 1, 3, 5],
   outage: [-1, 0, 1, 2, 3],
   seed: [42, 73, 99, 121, 181],
-  intake: [12, 24, 36, 60],
+  intake: [12, 24, 36, 60, 100, 160],
   bridge: [-1, 2, 5, 9],
   wind: [-1, 0, 1],
   weather: [0, 1, 2],
@@ -181,26 +181,35 @@ export const options = {
   damage: [1, 0],
   dispatch: [0, 1],
   buses: [0, 1, 2, 4],
-  traffic: [0, 24, 48, 72],
+  traffic: [0, 24, 48, 72, 144],
   families: [0, 15, 30, 50],
   cascade: [0, 1],
   busPolicy: [0, 1, 2],
   priority: [0, 1, 2],
   crowd: [0, 1, 2],
+  city: [1, 2, 3, 0],
+  aircraft: [0, 1, 2, 4],
 } satisfies Record<keyof Settings, (string | number)[]>;
 export const settingsKeys = Object.keys(options) as (keyof Settings)[];
 export function parseStudy(text: string) {
   const fail = (): never => {
-    throw new Error("Choose a valid Relay V6, V7 or V8 plan.");
+    throw new Error("Choose a valid Relay V6–V9 plan.");
   };
   const ok = (x: number, range: number) =>
     Number.isInteger(x) && x >= 0 && x < range;
   if (text.length > 65536) fail();
   const obj = JSON.parse(text);
   if (
-    ![6, 7, 8].includes(obj?.version) ||
+    ![6, 7, 8, 9].includes(obj?.version) ||
     !obj.cfg ||
     !obj.plan ||
+    (obj.version < 9 &&
+      (obj.cfg.population > 1800 ||
+        obj.cfg.beds > 480 ||
+        obj.cfg.intake > 60 ||
+        obj.cfg.traffic > 72 ||
+        obj.cfg.city ||
+        obj.cfg.aircraft)) ||
     (obj.version < 8 &&
       (obj.policy === "Balanced" || obj.cfg.busPolicy === 2)) ||
     !policies.includes(obj.policy) ||
@@ -210,6 +219,7 @@ export function parseStudy(text: string) {
   const cfg = {} as Settings;
   for (const k of settingsKeys) {
     const v =
+      (obj.version < 9 && ["city", "aircraft"].includes(k)) ||
       (obj.version < 8 && ["crowd", "priority"].includes(k)) ||
       (obj.version === 6 &&
         ["buses", "traffic", "families", "cascade", "busPolicy"].includes(k))
@@ -245,15 +255,17 @@ export function parseStudy(text: string) {
     for (const order of obj.plan.orders) {
       const { role, number, node, from, until } = order;
       if (
-        !["Ambulance", "Engine", "Bus"].includes(role) ||
+        !["Ambulance", "Engine", "Bus", "Helicopter"].includes(role) ||
         !Number.isInteger(number) ||
         number < 1 ||
         number >
-          (role === "Bus"
-            ? cfg.buses
-            : role === "Engine"
-              ? cfg.engines
-              : cfg.ambulances) ||
+          (role === "Helicopter"
+            ? cfg.aircraft
+            : role === "Bus"
+              ? cfg.buses
+              : role === "Engine"
+                ? cfg.engines
+                : cfg.ambulances) ||
         !ok(node, 96) ||
         !ok(from, turns) ||
         !ok(until, turns + 1) ||
