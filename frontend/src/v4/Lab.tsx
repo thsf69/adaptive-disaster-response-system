@@ -40,6 +40,7 @@ import {
   urban,
   response,
   metropolis,
+  lifelines,
   stressCity,
   simulate,
   policies,
@@ -58,6 +59,7 @@ import {
 import { labels, label } from "./config";
 import { Waterfront } from "./Waterfront";
 import { PlanPanel, DistrictPanel, StudyFile } from "./Studio";
+import { Lifelines } from "./Lifelines";
 import { Monitor, Inspector, Fleet, alerts, num } from "./Panels";
 import { report } from "./report";
 import { ArchiveView, type Study } from "./Archive";
@@ -136,7 +138,7 @@ function Modal({
   );
 }
 export default function Lab() {
-  const [cfg, set] = useState(metropolis),
+  const [cfg, set] = useState(lifelines),
     [plan, assign] = useState<Plan>(emptyPlan),
     [tab, view] = useState(0),
     [page, go] = useState(0),
@@ -265,6 +267,8 @@ export default function Lab() {
     close();
   }
   function config(next: Settings) {
+    if (!next.city || !next.infrastructure)
+      next = { ...next, infrastructure: 0, backup: -1 };
     const orders = plan.orders?.filter(
       (o) =>
         o.number <=
@@ -293,7 +297,7 @@ export default function Lab() {
     return true;
   }
   function reset() {
-    set(metropolis);
+    set(lifelines);
     assign(emptyPlan);
     seek(0);
     choose(policies.indexOf("Balanced"));
@@ -315,6 +319,8 @@ export default function Lab() {
           aria-label={labels[k]}
           value={cfg[k]}
           disabled={
+            (k === "infrastructure" && !cfg.city) ||
+            (k === "backup" && !cfg.infrastructure) ||
             (k === "dispatch" && !cfg.teams) ||
             (k === "busPolicy" &&
               !cfg.buses &&
@@ -420,7 +426,7 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V10</em>
+          Relay <em>V11</em>
         </div>
         <nav className="nav7">
           {pages.map((p, i) => {
@@ -1048,6 +1054,10 @@ export default function Lab() {
                       </button>
                     )}
                     <Monitor
+                      services={() => {
+                        play(false);
+                        open("City lifelines");
+                      }}
                       rescue={(n) => {
                         change(3);
                         select(n);
@@ -1211,15 +1221,41 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 10.0</span>
+          emergency guidance.<span>Relay 11.0</span>
         </footer>
       </div>
       {modal && (
         <Modal title={modal} close={close}>
-          {modal === "Scenario settings" ? (
+          {modal === "City lifelines" ? (
+            <Lifelines
+              {...{ cfg, plan, policy, run, t, seek }}
+              apply={(backup) => {
+                config({ ...cfg, backup });
+                close();
+              }}
+              inspect={(node) => {
+                change(0);
+                select(node);
+                close();
+              }}
+              trace={(id) => {
+                change(4);
+                trace(id);
+                seek(run.people[id].ready);
+                close();
+              }}
+            />
+          ) : modal === "Scenario settings" ? (
             <>
               <p>Changes recompute the full replay at the selected turn.</p>
               <div className="presets7">
+                <button
+                  onClick={() => {
+                    if (config(lifelines)) choose(4);
+                  }}
+                >
+                  V11 lifelines
+                </button>
                 <button
                   onClick={() => {
                     if (config(metropolis)) choose(4);
@@ -1229,7 +1265,14 @@ export default function Lab() {
                 </button>
                 <button
                   onClick={() => {
-                    if (config({ ...stressCity, city: cfg.city || 1 }))
+                    if (
+                      config({
+                        ...stressCity,
+                        city: cfg.city || 1,
+                        infrastructure: 1,
+                        awareness: 1,
+                      })
+                    )
                       choose(4);
                   }}
                 >
@@ -1252,7 +1295,7 @@ export default function Lab() {
                 <button
                   onClick={() =>
                     config({
-                      ...metropolis,
+                      ...lifelines,
                       city: 2,
                       hazard: "Wildfire",
                       weather: 0,
@@ -1272,13 +1315,17 @@ export default function Lab() {
               </div>
               <div className="controls">{keys.map(field)}</div>
               <p>
-                Helicopters carry up to six residents from junctions cut off
-                from shelter by road. Large runs sample map markers and count
-                every resident. Pairing is sampled among residents at the same
-                home junction. A pair leaves together and walks at the slower
-                pace. Cascade enables signal outages and secondary fires during
-                shaking. Team MAPPO coordinates ambulance and bus pickups.
-                Balanced priority applies only to the Balanced routing policy.
+                Linked services connect sector power to drainage, signals and
+                intake. Meridian Classic uses independent services. Generator
+                fuel lasts eight outage turns. Hazard and neighborhood cues can
+                make households ready sooner. Helicopters carry up to six
+                residents from junctions cut off from shelter by road. Large
+                runs sample map markers and count every resident. Pairing is
+                sampled among residents at the same home junction. A pair leaves
+                together and walks at the slower pace. Cascade enables signal
+                outages and secondary fires during shaking. Team MAPPO
+                coordinates ambulance and bus pickups. Balanced priority applies
+                only to the Balanced routing policy.
               </p>
               <button className="mint7" onClick={close}>
                 Done <ArrowRight />
@@ -1287,8 +1334,8 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                Keep this run or bring in an existing Relay V6–V9 JSON plan. V10
-                keeps the V9 plan format.
+                Save this V11 run or import a V6–V9 or V11 plan. V10 uses the V9
+                format.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />

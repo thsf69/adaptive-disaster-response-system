@@ -3,6 +3,7 @@ export function outcome(run: Run, policy: Policy, seed: number) {
   const end = run.frames[turns];
   return {
     ...summary(run),
+    ...serviceTotals(run),
     seed,
     policy,
     byAir: end.rescued,
@@ -65,5 +66,25 @@ export function paired(
     sign,
     better: delta.filter((d) => sign * d.value > 0).length,
     ties: delta.filter((d) => !d.value).length,
+  };
+}
+
+// Durations cover the 30 transitions, excluding the terminal snapshot.
+export function serviceTotals(run: Run) {
+  const live = run.frames.slice(0, turns);
+  return {
+    unpoweredSectorTurns: live.reduce(
+      (n, f) => n + (f.services?.sectors.filter((s) => !s.powered).length ?? 0),
+      0,
+    ),
+    backupTurns: live.filter((f) =>
+      f.services?.sectors.some((s) => s.generator),
+    ).length,
+    damagedBridges:
+      run.frames[turns].services?.bridges.filter((b) => !b.capacity).length ??
+      0,
+    readyFromHazard: run.people.filter((p) => p.cue === "Local hazard").length,
+    readyFromNeighbors: run.people.filter((p) => p.cue === "Neighbors leaving")
+      .length,
   };
 }

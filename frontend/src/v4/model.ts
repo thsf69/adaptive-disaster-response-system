@@ -1,4 +1,5 @@
 import { homesAt, landmark, restriction } from "./cities.ts";
+import { earlyResponse, infrastructure, sector, spans } from "./services.ts";
 import { weatherModel } from "./hazards.ts";
 import { assignFlight, distance, flight, manifest } from "./rescue.ts";
 import { outlook, type Observation } from "./outlook.ts";
@@ -43,6 +44,9 @@ export type Settings = {
   priority: number;
   city: number;
   aircraft: number;
+  infrastructure: number;
+  backup: number;
+  awareness: number;
 };
 export const defaults: Settings = {
   hazard: "Compound",
@@ -70,6 +74,9 @@ export const defaults: Settings = {
   priority: 0,
   city: 0,
   aircraft: 0,
+  infrastructure: 0,
+  backup: -1,
+  awareness: 0,
 };
 export const urban: Settings = {
   ...defaults,
@@ -84,6 +91,11 @@ export const metropolis: Settings = {
   city: 1,
   aircraft: 2,
   traffic: 72,
+};
+export const lifelines: Settings = {
+  ...metropolis,
+  infrastructure: 1,
+  awareness: 1,
 };
 export const stressCity: Settings = {
   ...metropolis,
@@ -143,6 +155,8 @@ export function population(c: Settings) {
       node: home,
       slow,
       ready,
+      cue: "",
+      planned: ready,
       arrived: -1,
       next: ready,
       wait: 0,
@@ -162,7 +176,13 @@ export function population(c: Settings) {
       waiting[p.home] = -1;
       p.partner = id;
       q.partner = p.id;
-      p.next = q.next = p.ready = q.ready = Math.max(p.ready, q.ready);
+      p.planned =
+        q.planned =
+        p.next =
+        q.next =
+        p.ready =
+        q.ready =
+          Math.max(p.ready, q.ready);
     }
   return people;
 }
@@ -384,6 +404,7 @@ export function simulate(
   const cars = cityTraffic(c),
     routing = sites.map((n) => incremental(adjacent, n));
   const advance = c.city ? weatherModel(c) : null;
+  const network = c.city && c.infrastructure ? infrastructure(c.backup) : null;
   const disconnected = nodes.map(() => 0);
   let rescued = 0;
   let busSafe = 0,
@@ -460,7 +481,14 @@ export function simulate(
             : (t + n) % 2,
     );
     const fires = nodes.filter((n) => ignited[n] >= 0 && t >= ignited[n]);
-    const state = advance?.(t, rainfall, observed, ignited, suppression);
+    const state = advance?.(
+      t,
+      rainfall,
+      observed,
+      ignited,
+      suppression,
+      network?.power(),
+    );
     const hazards =
       state?.hazards ??
       observed.map((h, i) => {
@@ -488,6 +516,11 @@ export function simulate(
       ),
       prev = prior ?? risk;
     prior = risk;
+    const services = network?.advance(t, hazards);
+    if (services && c.traffic)
+      for (const n of signals)
+        if (!services.sectors[sector(n)].powered) lights[n] = 2;
+    if (c.awareness) earlyResponse(people, risk, t);
     for (const i of nodes) suppression[i] *= 0.74;
     // Accumulate stress on developed land. Debris survives receding hazards.
     if (c.damage)
@@ -526,7 +559,12 @@ export function simulate(
         ahead = Math.max(prediction[a], prediction[b]);
       const base =
         roadType[k] === "Bridge" ? 13 : roadType[k] === "Avenue" ? 24 : 15;
+      const structure =
+        services && isBridge(a, b)
+          ? services.bridges[spans.indexOf(a)]
+          : undefined;
       const reason =
+        (structure?.capacity === 0 ? "Bridge damage" : "") ||
         restriction(c.city, a, b) ||
         (debris.has(k)
           ? "Debris"
@@ -546,7 +584,10 @@ export function simulate(
         limit: reason
           ? 0
           : Math.floor(
-              base * (peak >= 0.48 ? 0.55 : 1) * (1 - 0.26 * rainfall),
+              base *
+                (structure?.capacity ?? 1) *
+                (peak >= 0.48 ? 0.55 : 1) *
+                (1 - 0.26 * rainfall),
             ),
         reason,
         demand: 0,
@@ -589,9 +630,11 @@ export function simulate(
     const free = sites.map((i, s) =>
       risk[i] >= 0.84 || (c.outage === s && t >= 5) ? 0 : c.beds - used[s],
     );
-    const allowance = sites.map(
-      (_, i) =>
-        c.intake + (t >= plan.from && i === plan.team ? extraIntake : 0),
+    const allowance = sites.map((_, i) =>
+      Math.floor(
+        (c.intake + (t >= plan.from && i === plan.team ? extraIntake : 0)) *
+          (services && !services.sectors[i].powered ? 0.5 : 1),
+      ),
     );
     const slots = [...allowance];
     const intakeCost = sites.map((_, i) =>
@@ -624,6 +667,7 @@ export function simulate(
     for (const n of nodes)
       disconnected[n] = stranded[n] ? disconnected[n] + 1 : 0;
     const frame = {
+      services,
       rescued,
       stranded,
       runoff: state?.runoff,

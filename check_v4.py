@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.set_default_timeout(60000)
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v10.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v11.html").resolve().as_uri()
     )
     p.wait_for_selector("canvas")
     basic = p.locator(".fallback").count()
@@ -48,6 +48,52 @@ with sync_playwright() as pw:
             )
 
     scene("overview")
+    click("Open city lifelines")
+    panel = p.get_by_role("dialog", name="City lifelines")
+    expect(panel).to_contain_text("Quake trip at T00")
+    expect(panel).to_contain_text("18 slots")
+    field("Lifeline turn").press("End")
+    expect(panel).to_contain_text("Closed")
+    field("Lifeline turn").press("Home")
+    for _ in range(4):
+        field("Lifeline turn").press("ArrowRight")
+    expect(field("Turn")).to_have_value("4")
+    if os.getenv("SCENE_DIR"):
+        panel.screenshot(path=os.path.join(os.environ["SCENE_DIR"], "power.png"))
+    click("Generator")
+    click("Compare generator placements")
+    p.wait_for_selector(".trialGrid11")
+    best = p.locator(".trialGrid11 > div").nth(1)
+    expect(best).to_contain_text("Sector D")
+    field("Rank generator placements").select_option("1")
+    expect(best).to_contain_text("Sector B")
+    with p.expect_download() as dl:
+        click("5 runs · CSV")
+    trials = list(csv.DictReader(dl.value.path().read_text().splitlines()))
+    assert len(trials) == 5 and trials[2]["exposure"] == "601"
+    assert trials[0]["backup"] == "-1" and trials[4]["sheltered"] == "1109"
+    p.set_viewport_size({"width": 390, "height": 844})
+    assert panel.evaluate("e=>e.scrollWidth<=e.clientWidth")
+    if os.getenv("SCENE_DIR"):
+        panel.screenshot(path=os.path.join(os.environ["SCENE_DIR"], "generator.png"))
+    click("Apply Sector B")
+    expect(p.locator(".powerCard11")).to_contain_text("Backup active")
+    click("Open city lifelines")
+    expect(panel).to_contain_text("36 slots")
+    assert panel.evaluate("e=>e.scrollWidth<=e.clientWidth")
+    click("Households")
+    expect(panel).to_contain_text("231 residents ready early")
+    panel.get_by_role("button", name="Inspect resident", exact=False).first.click()
+    expect(p.locator(".brain8")).to_contain_text("Local hazard")
+    p.set_viewport_size({"width": 1440, "height": 1080})
+    click("City view")
+    click("Settings")
+    click("V11 lifelines")
+    click("Done")
+    field("Turn").press("Home")
+    for _ in range(4):
+        field("Turn").press("ArrowRight")
+    expect(field("Turn")).to_have_value("4")
     field("Explore landmarks").select_option("0")
     expect(p.locator(".shotStatus10")).to_be_visible()
     scene("bridge")
@@ -194,7 +240,7 @@ with sync_playwright() as pw:
     field("Scenario").select_option("Earthquake")
     assert p.locator("table").count() == 1
     click("Settings")
-    assert p.locator(".controls select").count() == 25
+    assert p.locator(".controls select").count() == 28
     for label, value in [
         ("Halt from T5", "0"),
         ("Bridge closure", "5"),

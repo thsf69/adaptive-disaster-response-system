@@ -5,8 +5,8 @@ import { parseStudy } from "./planning";
 import { StudyFile } from "./Studio";
 export type Study = ReturnType<typeof parseStudy>;
 type Entry = { id: number; date: string; study: Study };
-export const payload = (s: Study) => ({ version: 9, ...s });
-const key = "relay:replays:v9";
+export const payload = (s: Study) => ({ version: 11, ...s });
+const key = "relay:replays:v11";
 const hosted =
   location.protocol === "file:" ||
   !!document.querySelector('meta[name="relay-static"]');
@@ -15,7 +15,14 @@ function validated(data: Entry[]) {
     ...e,
     study: parseStudy(
       JSON.stringify({
-        version: "city" in e.study.cfg ? 9 : "crowd" in e.study.cfg ? 8 : 7,
+        version:
+          "infrastructure" in e.study.cfg
+            ? 11
+            : "city" in e.study.cfg
+              ? 9
+              : "crowd" in e.study.cfg
+                ? 8
+                : 7,
         ...e.study,
       }),
     ),
@@ -43,6 +50,7 @@ export function ArchiveView({
         validated(
           JSON.parse(
             localStorage.getItem(key) ??
+              localStorage.getItem("relay:replays:v9") ??
               localStorage.getItem("relay:replays:v8") ??
               localStorage.getItem("relay:replays:v7") ??
               "[]",

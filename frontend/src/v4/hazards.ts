@@ -1,4 +1,5 @@
 import { cities, junction, terrain } from "./cities.ts";
+import { passiveDrainage, sector } from "./services.ts";
 import type { Settings } from "./model.ts";
 const bound = (v: number) => Math.max(0, Math.min(1, v));
 const grid = Array.from({ length: 96 }, (_, i) => i);
@@ -18,7 +19,8 @@ const zero = () => grid.map(() => 0);
 export function weatherModel(c: Settings) {
   const city = cities[c.city],
     ground = grid.map((i) => terrain(c.city, i));
-  const water = zero(),
+  const soil = zero(),
+    water = zero(),
     industrial = new Set(
       city.industry.flatMap((b) => [0, 1, 12, 13].map((d) => junction(b) + d)),
     );
@@ -33,6 +35,7 @@ export function weatherModel(c: Settings) {
     observed: { quake: number }[],
     ignited: number[],
     suppression: number[],
+    power?: boolean[],
   ) {
     let inflow = 0,
       drained = 0;
@@ -47,13 +50,32 @@ export function weatherModel(c: Settings) {
               (t === 0 ? 3 : t >= 20 ? 0 : 1) *
               (1 - 0.58 * bound(ground[i]))
             : 0);
+        // A finite soil store intercepts runoff. Percolation leaves the model,
+        // independently of powered storm drains. Keep both in the ledger.
+        let absorb = 0;
+        if (power) {
+          const deep = Math.min(soil[i], 0.003);
+          soil[i] -= deep;
+          absorb = Math.min(
+            water[i] + input,
+            0.012,
+            Math.max(0, (c.city === 3 ? 0.045 : 0.11) - soil[i]),
+          );
+          soil[i] += absorb;
+
+          drained += deep;
+        }
         const out = Math.min(
-          water[i] + input,
-          (c.city === 3 ? 0.021 : 0.036) + water[i] * (t > 17 ? 0.095 : 0.018),
+          water[i] + input - absorb,
+          ((c.city === 3 ? 0.021 : 0.036) +
+            Math.max(0, water[i] - absorb) * (t > 17 ? 0.095 : 0.018)) *
+            (power && !power[sector(i)] ? passiveDrainage : 1),
         );
         inflow += input;
         drained += out;
-        water[i] += input - out;
+        water[i] = power
+          ? Math.max(0, water[i] + input - absorb - out)
+          : water[i] + (input - out);
       }
       for (let step = 0; step < 3; step++) {
         const delta = zero();
@@ -108,7 +130,13 @@ export function weatherModel(c: Settings) {
         quake: observed[i].quake,
         smoke: smoke[i],
       })),
-      runoff: { inflow, drained, stored: water.reduce((s, x) => s + x, 0) },
+      runoff: {
+        inflow,
+        drained,
+        soil: soil.reduce((s, x) => s + x, 0),
+        stored:
+          water.reduce((s, x) => s + x, 0) + soil.reduce((s, x) => s + x, 0),
+      },
     };
   };
 }

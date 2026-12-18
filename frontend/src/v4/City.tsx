@@ -560,7 +560,14 @@ function draw(
   sites.forEach((n, i) => {
     const [u, v] = base(n),
       closed = (off === i && t >= 5) || f.risk[n] >= 0.84;
-    const color = closed ? "#ff856e" : "#54edd0";
+    const sector = f.services?.sectors[i];
+    const color = closed
+      ? "#ff856e"
+      : sector?.generator
+        ? "#91baff"
+        : sector?.powered === false
+          ? "#ffb16f"
+          : "#54edd0";
     box(u - 0.21, v - 0.21, 0.42, 0.42, 0.22, color, "#146b68", "#239e8b");
     const [x, y] = p([u, v, 0.22]);
     ctx.strokeStyle = color;

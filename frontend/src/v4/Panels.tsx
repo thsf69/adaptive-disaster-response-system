@@ -9,6 +9,7 @@ import {
   turns,
   type Order,
 } from "./model";
+import { ServiceCard } from "./Lifelines";
 import { useState } from "react";
 import {
   UsersRound,
@@ -38,6 +39,28 @@ export function alerts(run: Run, c: Settings, plan: Plan) {
       list.push({ t, label, node, kind });
     if (prior && f.rescued > prior.rescued)
       push(f.rescued - prior.rescued + " admitted by air", -1, "status");
+    f.services?.sectors.forEach((s, i) => {
+      const prev = prior?.services?.sectors[i],
+        prefix = "Sector " + "ABCD"[i] + " · ";
+      if (s.generator && !prev?.generator)
+        push(prefix + s.cause + " trip, backup on", s.node, "status");
+      else if (!s.powered && prev?.powered !== false)
+        push(
+          prefix + (prev?.generator ? "fuel depleted" : s.cause + " trip"),
+          s.node,
+        );
+      else if (!s.cause && prev?.cause)
+        push(prefix + "power restored", s.node, "status");
+    });
+    f.services?.bridges.forEach((b, i) => {
+      if (b.capacity !== (prior?.services?.bridges[i].capacity ?? 1))
+        push(
+          ["West", "Central", "East"][i] +
+            " bridge · " +
+            (b.capacity ? "half capacity" : "damage closure"),
+          b.node,
+        );
+    });
     if (!t) push(c.hazard + " scenario started", -1, "status");
     if (t === 7 && f.hazards.some((h) => h.quake > 0))
       push("Aftershock in East Heights", 31);
@@ -93,6 +116,7 @@ export function alerts(run: Run, c: Settings, plan: Plan) {
   return list.reverse();
 }
 export function Monitor({
+  services,
   rescue,
   f,
   c,
@@ -101,6 +125,7 @@ export function Monitor({
 }: {
   f: Frame;
   c: Settings;
+  services: () => void;
   rescue: (n: number) => void;
   events: ReturnType<typeof alerts>;
   jump: (t: number, n: number) => void;
@@ -159,6 +184,7 @@ export function Monitor({
           </div>
         </div>
       </section>
+      <ServiceCard f={f} open={services} />
       {(c.city > 0 || c.aircraft > 0) && (
         <section className="rescue9">
           <h2>
@@ -210,7 +236,17 @@ export function Monitor({
                     }
                   </b>
                   <span>
-                    {halted ? "Closed · " : ""}
+                    {halted ? (
+                      "Closed · "
+                    ) : f.services &&
+                      !f.services.sectors[i].powered &&
+                      f.t < turns ? (
+                      <span className="limited11">
+                        {f.allowance[i]} slots ·{" "}
+                      </span>
+                    ) : (
+                      ""
+                    )}
                     {used} / {c.beds}
                   </span>
                 </div>

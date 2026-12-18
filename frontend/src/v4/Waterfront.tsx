@@ -305,6 +305,17 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer, city: number) {
         p.z < -1;
       tag.style.left = (p.x + 1) * 50 + "%";
       tag.style.top = (1 - p.y) * 50 + "%";
+      const service = latest.run.frames[latest.t].services?.sectors[i];
+      tag.classList.toggle("limited11", service?.powered === false);
+      tag.classList.toggle("backup11", !!service?.generator);
+      tag.title =
+        "Inspect shelter " +
+        "ABCD"[i] +
+        (service?.generator
+          ? " · Backup"
+          : service?.powered === false
+            ? " · Limited power"
+            : "");
       tag.classList.toggle(
         "halt",
         (latest.t >= 5 && latest.off === i) ||

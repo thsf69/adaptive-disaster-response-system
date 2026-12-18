@@ -1,4 +1,4 @@
-"""Portable V7–V9 replay inputs. Use only on a private development server."""
+"""Portable V7–V9 and V11 replay inputs. Use only on a private development server."""
 
 import os
 from typing import Literal
@@ -39,6 +39,9 @@ class Config(Strict):
     priority: Literal[0, 1, 2] = 0
     city: Literal[0, 1, 2, 3] = 0
     aircraft: Literal[0, 1, 2, 4] = 0
+    infrastructure: int = Field(ge=0, le=1, default=0)
+    backup: int = Field(ge=-1, le=3, default=-1)
+    awareness: int = Field(ge=0, le=1, default=0)
     crowd: Literal[0, 1, 2] = 0
 
 
@@ -65,7 +68,7 @@ class Plan(Strict):
 
 
 class Study(Strict):
-    version: Literal[7, 8, 9]
+    version: Literal[7, 8, 9, 11]
     turn: int = Field(ge=0, le=30)
     policy: Literal["Forecast", "Reactive", "Distance", "Adaptive", "Balanced"]
     cfg: Config
@@ -83,7 +86,7 @@ class Study(Strict):
         if self.version >= 8 and not new_settings.issubset(self.cfg.model_fields_set):
             raise ValueError("Missing routing or behavior settings")
         fields = {"city", "aircraft"}
-        if self.version == 9 and not fields.issubset(self.cfg.model_fields_set):
+        if self.version >= 9 and not fields.issubset(self.cfg.model_fields_set):
             raise ValueError("Missing city or aircraft settings")
         if self.version < 9 and (
             fields.intersection(self.cfg.model_fields_set)
@@ -93,6 +96,15 @@ class Study(Strict):
             or self.cfg.traffic > 72
         ):
             raise ValueError("Use V9 for city simulation")
+        services = {"infrastructure", "backup", "awareness"}
+        if self.version == 11 and not services.issubset(self.cfg.model_fields_set):
+            raise ValueError("Missing infrastructure or departure settings")
+        if self.version < 11 and (self.cfg.infrastructure or self.cfg.awareness):
+            raise ValueError("Use V11 for linked services and adaptive departures")
+        if self.cfg.infrastructure and not self.cfg.city:
+            raise ValueError("Linked services require a city with runoff")
+        if not self.cfg.infrastructure and self.cfg.backup != -1:
+            raise ValueError("Generator requires linked services")
         counts = {
             "Helicopter": self.cfg.aircraft,
             "Ambulance": self.cfg.ambulances,

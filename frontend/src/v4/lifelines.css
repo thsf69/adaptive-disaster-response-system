@@ -1,0 +1,316 @@
+.lab .stage .siteTag.limited11:not(.halt) {
+  background: #965214;
+  border-color: #ffe4b4;
+}
+.lab .stage .siteTag.backup11:not(.halt) {
+  background: #264b9b;
+  border-color: #bdd8ff;
+}
+.Online {
+  --state: #5bdabd;
+}
+.Outage {
+  --state: #ffb16f;
+}
+.Backup {
+  --state: #91baff;
+}
+.lab .powerCard11 h2 {
+  margin-bottom: 10px;
+}
+.powerCard11 h2 svg,
+.line11 b svg,
+.callout11 svg {
+  color: var(--bright);
+}
+.lab .powerCard11 button {
+  display: grid;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  gap: 10px;
+  justify-content: stretch;
+}
+.powerCard11 button > span {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.powerCard11 button b {
+  font-size: 12px;
+  color: var(--state);
+  font-weight: 550;
+  display: grid;
+  gap: 4px;
+}
+.powerCard11 i,
+.key11 i,
+.strips11 i {
+  display: block;
+  background: var(--state);
+  border-radius: 2px;
+}
+.powerCard11 i {
+  height: 4px;
+}
+.powerCard11 strong {
+  font-size: 13px;
+  margin: 0;
+  white-space: normal;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  color: #c5d7ea;
+  font-weight: 500;
+  padding-top: 10px;
+}
+.lab .lifelines11 p {
+  font-size: 13px;
+  color: #adbecf;
+  margin: 7px 0 0;
+  line-height: 1.5;
+}
+.lifelines11 nav,
+.bridge11,
+.measures11 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.lifelines11 nav {
+  margin: 0 0 16px;
+}
+.lifelines11 b {
+  font-weight: 600;
+}
+.scrub11,
+.line11,
+.line11 b,
+.key11,
+.key11 span,
+.line11 label,
+.callout11,
+.bridge11 span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scrub11,
+.line11,
+.bridge11 span {
+  justify-content: space-between;
+}
+.trialGrid11 strong {
+  font-size: inherit;
+  margin: 0;
+  color: inherit;
+  font-weight: 600;
+}
+.scrub11 strong {
+  margin: 0;
+  font-size: 18px;
+  color: var(--bright);
+}
+.lab .lifelines11 input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  accent-color: var(--bright);
+  cursor: pointer;
+}
+.scrub11 span,
+.line11 span,
+.key11,
+.bridge11 small,
+.trialGrid11 small {
+  font-size: 12px;
+  color: #aabdd2;
+}
+.line11 {
+  margin: 14px 0 9px;
+  flex-wrap: wrap;
+}
+.key11 i {
+  width: 8px;
+  height: 8px;
+}
+.key11 span {
+  gap: 4px;
+}
+.strips11 {
+  display: grid;
+  gap: 4px;
+}
+.lab .strips11 button {
+  display: grid;
+  grid-template-columns: 65px minmax(0, 1fr) 60px;
+  text-align: left;
+  border-radius: 6px;
+  padding: 8px 10px;
+  gap: 9px;
+}
+.strips11 button span {
+  display: grid;
+  grid-template-columns: repeat(31, 1fr);
+  gap: 2px;
+  height: 15px;
+}
+.strips11 i {
+  opacity: 0.69;
+}
+.strips11 .now {
+  outline: 2px solid white;
+  opacity: 1;
+  transform: scaleY(1.14);
+}
+.strips11 em {
+  text-align: right;
+  color: var(--state);
+  font-size: 13px;
+  font-weight: 550;
+}
+.detail11,
+.callout11 {
+  border: 1px solid #304458;
+  background: #172431;
+  border-radius: 10px;
+  margin: 14px 0 16px;
+  padding: 14px;
+}
+.detail11 .line11 {
+  margin-top: 0;
+}
+.lab .line11 button,
+.lab .line11 select {
+  padding: 6px 8px;
+}
+.lab .line11 label {
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.measures11 {
+  padding: 9px 0;
+  border-block: 1px solid #304458;
+}
+.measures11 div {
+  color: #adc2d5;
+  font-size: 13px;
+}
+.measures11 b {
+  display: block;
+  color: #f1f6ff;
+  font-size: 18px;
+}
+.bridge11 > div {
+  background: var(--soft);
+  padding: 9px 12px;
+  border-radius: 7px;
+}
+.bridge11 b {
+  font-size: 13px;
+}
+.bridge11 progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 7px 0;
+  accent-color: #ffb16f;
+}
+.callout11 {
+  align-items: flex-start;
+  gap: 12px;
+}
+.lab .callout11 svg {
+  width: 21px;
+  height: 21px;
+}
+.cohort11 {
+  margin: 16px 0;
+  border-top: 1px solid var(--border);
+  padding: 14px 0 0;
+}
+.cohort11 button {
+  margin-top: 12px;
+}
+.trialGrid11 > div {
+  display: grid;
+  grid-template-columns: 1fr repeat(3, 1fr) 78px;
+  align-items: center;
+  text-align: right;
+  padding: 9px;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.trialGrid11 > div:first-child {
+  color: #afc1d5;
+  font-size: 13px;
+}
+.trialGrid11 > div > :first-child {
+  text-align: left;
+}
+.trialGrid11 .active {
+  background: #16322f;
+  color: var(--bright);
+}
+.trialGrid11 small {
+  display: block;
+  margin: 0;
+}
+.lab .trialGrid11 button {
+  padding: 6px;
+}
+.lab .site7 .limited11 {
+  color: #ffbc82;
+}
+@media (max-width: 570px) {
+  .lab .lifelines11 nav button {
+    padding: 9px 0;
+  }
+  .lifelines11 nav svg {
+    display: none;
+  }
+  .lab .strips11 button {
+    grid-template-columns: 56px minmax(0, 1fr) 49px;
+    padding: 7px 4px;
+    gap: 5px;
+  }
+  .strips11 em {
+    font-size: 12px;
+  }
+  .strips11 button span {
+    gap: 1px;
+  }
+  .detail11 {
+    padding: 10px;
+  }
+  .bridge11 > div {
+    padding: 7px;
+  }
+  .bridge11 span {
+    display: grid;
+    gap: 2px;
+  }
+  .trialGrid11 > div {
+    grid-template-columns: 1fr repeat(3, 1fr) 50px;
+    padding: 8px 0;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .trialGrid11 > div:first-child {
+    font-size: 11px;
+  }
+  .lab .trialGrid11 button {
+    padding: 5px 0;
+  }
+  .lifelines11 nav,
+  .bridge11,
+  .measures11 {
+    gap: 4px;
+  }
+  .measures11 b {
+    font-size: 15px;
+  }
+}

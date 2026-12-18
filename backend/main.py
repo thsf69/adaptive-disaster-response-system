@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from .engine import City, Scenario, simulate
 
-app = FastAPI(title="Adaptive Disaster Response System", version="10.0")
+app = FastAPI(title="Adaptive Disaster Response System", version="11.0")
 app.include_router(router)
 
 

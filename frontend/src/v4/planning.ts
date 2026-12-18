@@ -189,20 +189,30 @@ export const options = {
   crowd: [0, 1, 2],
   city: [1, 2, 3, 0],
   aircraft: [0, 1, 2, 4],
+  infrastructure: [0, 1],
+  backup: [-1, 0, 1, 2, 3],
+  awareness: [0, 1],
 } satisfies Record<keyof Settings, (string | number)[]>;
 export const settingsKeys = Object.keys(options) as (keyof Settings)[];
 export function parseStudy(text: string) {
   const fail = (): never => {
-    throw new Error("Choose a valid Relay V6–V9 plan.");
+    throw new Error("Choose a valid Relay V6–V9 or V11 plan.");
   };
   const ok = (x: number, range: number) =>
     Number.isInteger(x) && x >= 0 && x < range;
   if (text.length > 65536) fail();
   const obj = JSON.parse(text);
   if (
-    ![6, 7, 8, 9].includes(obj?.version) ||
+    ![6, 7, 8, 9, 11].includes(obj?.version) ||
     !obj.cfg ||
     !obj.plan ||
+    (obj.version < 11 &&
+      (obj.cfg.infrastructure ||
+        obj.cfg.awareness ||
+        (obj.cfg.backup !== undefined && obj.cfg.backup !== -1))) ||
+    (obj.version === 11 &&
+      ((!obj.cfg.city && obj.cfg.infrastructure) ||
+        (!obj.cfg.infrastructure && obj.cfg.backup !== -1))) ||
     (obj.version < 9 &&
       (obj.cfg.population > 1800 ||
         obj.cfg.beds > 480 ||
@@ -219,6 +229,8 @@ export function parseStudy(text: string) {
   const cfg = {} as Settings;
   for (const k of settingsKeys) {
     const v =
+      (obj.version < 11 &&
+        ["infrastructure", "backup", "awareness"].includes(k)) ||
       (obj.version < 9 && ["city", "aircraft"].includes(k)) ||
       (obj.version < 8 && ["crowd", "priority"].includes(k)) ||
       (obj.version === 6 &&

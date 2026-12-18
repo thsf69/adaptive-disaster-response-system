@@ -1,4 +1,4 @@
-"""Browser regression test for the V10 planning and district views."""
+"""Browser regression test for the V11 planning and district views."""
 
 import csv
 import json
@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.set_default_timeout(50000)
     page.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v10.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v11.html").resolve().as_uri()
     )
 
     def click(s):
@@ -71,6 +71,7 @@ with sync_playwright() as pw:
     with page.expect_download() as dl:
         click("Save plan")
     config = json.loads(dl.value.path().read_text())
+    assert config["version"] == 11 and config["cfg"]["infrastructure"] == 1
     assert config["plan"] == {
         "team": 2,
         "from": 2,
@@ -79,6 +80,7 @@ with sync_playwright() as pw:
     with page.expect_download() as dl:
         page.locator(".report").click()
     html = dl.value.path().read_text()
+    assert "Unpowered sector-turns" in html and "Early from hazard" in html
     assert "J1–J2" in html and "Site C from turn 2" in html and "West End" in html
     page.keyboard.press("Escape")
     click("Clear plan")

@@ -2,6 +2,9 @@ import { cities } from "./cities.ts";
 import type { Settings } from "./model";
 export const labels: Record<keyof Settings, string> = {
   city: "City",
+  infrastructure: "Infrastructure",
+  backup: "Backup generator",
+  awareness: "Departure behavior",
   aircraft: "Rescue helicopters",
   hazard: "Scenario",
   severity: "Severity",
@@ -22,13 +25,19 @@ export const labels: Record<keyof Settings, string> = {
   buses: "Evacuation buses",
   traffic: "Civilian vehicles",
   families: "Household pairing",
-  cascade: "Cascading effects",
+  cascade: "Quake cascades",
   busPolicy: "Rescue dispatch",
   priority: "Balanced priority",
   crowd: "Crowd response",
 };
 export const label = (k: string, v: string | number) => {
   switch (k) {
+    case "infrastructure":
+      return +v ? "Linked services" : "Independent";
+    case "backup":
+      return +v < 0 ? "None" : "Sector " + "ABCD"[+v];
+    case "awareness":
+      return +v ? "Hazard and neighbors" : "Scheduled";
     case "city":
       return cities[+v].name;
     case "bridge":

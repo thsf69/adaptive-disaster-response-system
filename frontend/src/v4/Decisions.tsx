@@ -143,6 +143,17 @@ export function Decisions({
             ? " · With #" + (person.partner + 1)
             : ""}
         </p>
+        {person && !!cfg.awareness && (
+          <p>
+            {person.cue && person.ready <= t
+              ? person.cue +
+                " · Ready T" +
+                person.ready +
+                " instead of T" +
+                person.planned
+              : "Scheduled readiness · T" + person.planned}
+          </p>
+        )}
         {person && node < 0 && (
           <button onClick={() => seek(Math.max(0, person.arrived - 1))}>
             View admission

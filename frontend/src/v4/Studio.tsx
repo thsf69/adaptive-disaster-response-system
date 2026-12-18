@@ -47,9 +47,13 @@ export function StudyFile({
       <button
         onClick={() =>
           download(
-            "Relay-v10-plan.json",
+            "Relay-v11-plan.json",
             "application/json",
-            JSON.stringify({ version: 9, cfg, policy, turn: t, plan }, null, 2),
+            JSON.stringify(
+              { version: 11, cfg, policy, turn: t, plan },
+              null,
+              2,
+            ),
           )
         }
       >
@@ -126,7 +130,7 @@ function Optimizer({ cfg, plan, policy, update }: Omit<Common, "t"> & Edit) {
       ...metrics,
     }));
     download(
-      "Relay-v10-placement.csv",
+      "Relay-v11-placement.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),
@@ -174,7 +178,7 @@ function Optimizer({ cfg, plan, policy, update }: Omit<Common, "t"> & Edit) {
       <p>
         Compare four sites and no team with {policy} routing. Seeds {cfg.seed}–
         {cfg.seed + sampleCount - 1} share your closures. The team adds intake
-        slots, with no extra beds.
+        slots before any power reduction, with no extra beds.
       </p>
       {rows.length === 0 ? (
         <button

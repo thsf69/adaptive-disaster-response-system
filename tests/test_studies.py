@@ -58,16 +58,18 @@ def test_overlapping_intervals(example, kind):
 
 
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Needs test PostgreSQL")
-@pytest.mark.parametrize("version", [7, 8, 9])
+@pytest.mark.parametrize("version", [7, 8, 9, 11])
 def test_round_trip(monkeypatch, example, version):
     if version >= 8:
         example.update(version=version, policy="Balanced")
         example["cfg"].update(priority=1, crowd=2, busPolicy=2)
-    if version == 9:
+    if version >= 9:
         example["cfg"].update(
             city=3, aircraft=2, population=10000, traffic=144, beds=2800, intake=160
         )
         example["plan"]["orders"][0].update(role="Helicopter", number=2)
+    if version == 11:
+        example["cfg"].update(infrastructure=1, awareness=1, backup=3)
     url = os.environ["TEST_DATABASE_URL"]
     monkeypatch.setenv("DATABASE_URL", url)
     saved = client.post(api, json=example)
@@ -107,3 +109,31 @@ def test_v9_aircraft_and_scale(monkeypatch, example):
     assert client.post(api, json=example).status_code == 422
     del example["cfg"]["city"]
     assert client.post(api, json=example).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"backup": 4},
+        {"infrastructure": 0},
+        {"city": 0},
+        {"awareness": True},
+        {"infrastructure": 2},
+        {"backup": -2},
+        {"awareness": -1},
+    ],
+)
+def test_service_schema(monkeypatch, patch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    study = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "examples" / "relay-v11.json"
+        ).read_text()
+    )
+    study["cfg"]["backup"] = 0
+    assert client.post(api, json=study).status_code == 503
+    assert client.post(api, json={**study, "version": 9}).status_code == 422
+    study["cfg"].update(patch)
+    assert client.post(api, json=study).status_code == 422
+    study["cfg"].pop("backup")
+    assert client.post(api, json=study).status_code == 422
