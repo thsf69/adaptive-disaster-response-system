@@ -4,6 +4,30 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
+## Relay V12 · Emergency command center
+
+Open **Command** at T04 in the default Port Meridian scenario. Choose **Compare 25 plans**. Select a row to inspect the action schedule and the change in shelter admissions over time. Switch **Objective** to **Fewest queue turns** to rerank the same trials. Use **Apply to simulation** to replay the selected changes, then **Undo plan** to restore your previous plan. [relay-v12.json](examples/relay-v12.json) opens the queue example directly through **Export**.
+
+### What changes with the objective?
+
+These results use the Compound scenario, Balanced routing, 1,200 residents, seed 42, no generator and an empty starting plan. A smaller exposure or waiting total is better. A person waiting for three turns contributes three person-turns.
+
+| Plan from T04 | Sheltered at T30 | Exposure in person-turns | Queue turns | Slower residents sheltered |
+| --- | ---: | ---: | ---: | ---: |
+| Current plan | 1,102 | 655 | 2,562 | 238 |
+| Most sheltered · staff Site C | 1,108 | 644 | 2,462 | 242 |
+| Fewest queue turns · staff Site D and send Ambulance 1 to J13 | 1,103 | 651 | 2,374 | 235 |
+
+Choose **5 seeds** to run the same 25 plans on seeds 42–46. The Site D combination cut waiting in all five runs, from 2,313.4 to 2,149.6 person-turns on average. Mean admissions fell from 1,103 to 1,100.8. Site C staffing improved admissions in three of five runs, averaging 1,103.4. The chart and table show means when multiple seeds are selected. **Trial CSV** includes one row per plan and seed. **Save selected plan** stores a replay for the original seed using the V11 JSON format.
+
+### How the planner works
+
+1. Inspect a junction on the risk map. The shortlist uses the existing learned risk forecast four turns ahead, two turns ahead near the end of the replay, or current risk at T29 and T30. **Inspect** opens the junction in the city. No new model training is required.
+2. The planner scores possible assignments for available helicopters, buses, ambulances and fire engines using forecast risk, present risk, eligible demand or fire intensity, and travel distance. It keeps at most one assignment per vehicle class and tests a combined dispatch to distinct destinations where possible. Ground distance counts open road links. Aircraft use grid distance. These are estimates and the replay determines actual movement.
+3. Each dispatch choice, including no new orders, is tested with eligible intake team placements. An existing team stays assigned. New orders last up to five turns and avoid overlapping assignments. A new intake team remains through the end of the run. Closures, existing orders, generator settings and routing policy stay fixed. No new actions start at T30.
+4. The simulator replays every option and the unchanged plan through T30 on identical seeds. Shortlisting uses the selected seed only. Extra seeds test those same proposals against other populations. Ranking uses mean outcomes for the chosen objective. Ties favor fewer edits, then generation order. Wins and losses compare corresponding seeds with the unchanged plan.
+5. The search runs in a cancellable browser worker. Browsers that block workers run one trial at a time on the main thread. Only complete batches produce a recommendation. The planner searches a limited set of interventions and cannot establish a global optimum or predict real emergencies.
+
 ## Relay V11 · City lifelines
 
 Open **City lifelines** beneath the evacuation totals. At T04 in Port Meridian, the quake has taken Sector B offline. Select its row to inspect the power timeline, drainage, shelter intake and signal outages. Scrub to T00 to see the initial power failure. Drainage falls on the next turn. [relay-v11.json](examples/relay-v11.json) restores this study. After importing a plan, select **City view**.
@@ -230,7 +254,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V11
+### Build and test V12
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -242,7 +266,7 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v11.html
+python standalone.py Relay-v12.html
 ```
 
 The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the four PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
@@ -250,16 +274,17 @@ The portable HTML embeds both labs, styles, scripts and fonts. Open it directly 
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python check_command.py
 python check_v4.py
 python check_planner.py
 python check_dashboard.py
 ```
 
-These check urban workflows, planning and V3 parity respectively. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
+These check command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V11 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V12 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -317,6 +342,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v11.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v12.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

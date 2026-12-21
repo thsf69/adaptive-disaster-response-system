@@ -1,0 +1,49 @@
+{
+  "version": 11,
+  "cfg": {
+    "hazard": "Compound",
+    "seed": 42,
+    "population": 1200,
+    "beds": 340,
+    "slow": 25,
+    "severity": 2,
+    "outage": -1,
+    "teams": 3,
+    "wind": 1,
+    "bridge": -1,
+    "intake": 36,
+    "ambulances": 4,
+    "engines": 2,
+    "damage": 1,
+    "weather": 1,
+    "dispatch": 0,
+    "busPolicy": 2,
+    "buses": 2,
+    "traffic": 72,
+    "families": 30,
+    "cascade": 1,
+    "crowd": 1,
+    "priority": 0,
+    "city": 1,
+    "aircraft": 2,
+    "infrastructure": 1,
+    "backup": -1,
+    "awareness": 1
+  },
+  "policy": "Balanced",
+  "turn": 4,
+  "plan": {
+    "closures": [],
+    "team": 3,
+    "from": 4,
+    "orders": [
+      {
+        "role": "Ambulance",
+        "number": 1,
+        "node": 12,
+        "from": 4,
+        "until": 9
+      }
+    ]
+  }
+}

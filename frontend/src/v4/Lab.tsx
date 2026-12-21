@@ -2,6 +2,7 @@ import { useRef, useMemo, useState, useEffect, type ReactNode } from "react";
 import {
   Activity,
   Camera,
+  RadioTower,
   Sunset,
   Moon,
   SunMoon,
@@ -57,6 +58,8 @@ import {
   street,
 } from "./planning";
 import { labels, label } from "./config";
+import { Command } from "./Command";
+import { title, tick, type Option } from "./command.ts";
 import { Waterfront } from "./Waterfront";
 import { PlanPanel, DistrictPanel, StudyFile } from "./Studio";
 import { Lifelines } from "./Lifelines";
@@ -76,7 +79,7 @@ import "./cities.css";
 import "./scenes.css";
 import { places, condition, strideFor } from "./motion.ts";
 
-const pages = ["Simulation", "Experiments", "Saved runs"];
+const pages = ["Simulation", "Experiments", "Saved runs", "Command"];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
 const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
 function Modal({
@@ -138,6 +141,12 @@ function Modal({
   );
 }
 export default function Lab() {
+  const [last, remember] = useState<{
+    before: Plan;
+    after: Plan;
+    description: string;
+    turn: number;
+  } | null>(null);
   const [cfg, set] = useState(lifelines),
     [plan, assign] = useState<Plan>(emptyPlan),
     [tab, view] = useState(0),
@@ -296,6 +305,13 @@ export default function Lab() {
     set(next);
     return true;
   }
+  function useProposal(o: Option) {
+    remember({ before: plan, after: o.plan, description: title(o), turn: t });
+    update(o.plan);
+    change(0);
+    go(0);
+    window.scrollTo(0, 0);
+  }
   function reset() {
     set(lifelines);
     assign(emptyPlan);
@@ -380,7 +396,7 @@ export default function Lab() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [modal, page, menu, wide, t, playing, camera]);
-  const navIcons = [Activity, ChartNoAxesCombined, Archive];
+  const navIcons = [Activity, ChartNoAxesCombined, Archive, RadioTower];
   const hazardIcon = {
     Compound: <Zap />,
     Flood: <Waves />,
@@ -426,10 +442,11 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V11</em>
+          Relay <em>V12</em>
         </div>
         <nav className="nav7">
-          {pages.map((p, i) => {
+          {[0, 3, 1, 2].map((i) => {
+            const p = pages[i];
             const Icon = navIcons[i];
             return (
               <button
@@ -496,7 +513,14 @@ export default function Lab() {
               <i /> SYNTHETIC CITY
             </div>
             <h1>
-              {["Evacuation studio", "Routing experiments", "Saved runs"][page]}
+              {
+                [
+                  "Evacuation studio",
+                  "Routing experiments",
+                  "Saved runs",
+                  "Emergency command center",
+                ][page]
+              }
             </h1>
           </div>
           <div className="quick7">
@@ -548,8 +572,43 @@ export default function Lab() {
             </button>
           </div>
         </div>
+        {page === 3 && (
+          <Command
+            key={JSON.stringify([cfg, policy, plan])}
+            {...{ cfg, run, t, seek, plan, policy }}
+            apply={useProposal}
+            inspect={(n) => {
+              change(0);
+              go(0);
+              select(n);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {page === 0 && (
           <>
+            {last && plan === last.after && (
+              <div className="applied12" role="status">
+                <RadioTower />
+                <span>
+                  Applied from {tick(last.turn)} · {last.description}
+                </span>
+                <button
+                  onClick={() => {
+                    update(last.before);
+                    remember(null);
+                  }}
+                >
+                  Undo plan
+                </button>
+                <button
+                  onClick={() => remember(null)}
+                  aria-label="Dismiss plan notice"
+                >
+                  <X />
+                </button>
+              </div>
+            )}
             <div
               className={"controlGrid " + (wide ? "full7" : "") + " tab" + tab}
             >
@@ -1221,7 +1280,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 11.0</span>
+          emergency guidance.<span>Relay 12.0</span>
         </footer>
       </div>
       {modal && (
@@ -1334,8 +1393,8 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                Save this V11 run or import a V6–V9 or V11 plan. V10 uses the V9
-                format.
+                V12 saves plans in V11 format. Import V6–V9 or V11 files,
+                including V10 runs saved as V9.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />
