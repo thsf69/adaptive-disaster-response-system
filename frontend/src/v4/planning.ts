@@ -38,7 +38,8 @@ export const closureName = (x: Closure) =>
   " · T" +
   x.from +
   (x.until === x.from + 1 ? "" : "–" + (x.until - 1));
-export const studyVersion = (plan: Plan) => (plan.network?.length ? 13 : 11);
+export const studyVersion = (plan: Plan, cfg?: Settings) =>
+  cfg?.dispatch === 2 ? 14 : plan.network?.length ? 13 : 11;
 export const describeNetwork = (plan: Plan) =>
   (plan.network ?? [])
     .map(
@@ -216,7 +217,7 @@ export const options = {
   ambulances: [0, 2, 4, 6],
   engines: [0, 1, 2, 4],
   damage: [1, 0],
-  dispatch: [0, 1],
+  dispatch: [0, 1, 2],
   buses: [0, 1, 2, 4],
   traffic: [0, 24, 48, 72, 144],
   families: [0, 15, 30, 50],
@@ -233,16 +234,17 @@ export const options = {
 export const settingsKeys = Object.keys(options) as (keyof Settings)[];
 export function parseStudy(text: string) {
   const fail = (): never => {
-    throw new Error("Choose a valid Relay V6–V9 V11 or V13 plan.");
+    throw new Error("Choose a valid Relay V6–V9, V11, V13 or V14 plan.");
   };
   const ok = (x: number, range: number) =>
     Number.isInteger(x) && x >= 0 && x < range;
   if (text.length > 65536) fail();
   const obj = JSON.parse(text);
   if (
-    ![6, 7, 8, 9, 11, 13].includes(obj?.version) ||
+    ![6, 7, 8, 9, 11, 13, 14].includes(obj?.version) ||
     !obj.cfg ||
     !obj.plan ||
+    (obj.version === 14) !== (obj.cfg.dispatch === 2) ||
     (obj.version < 11 &&
       (obj.cfg.infrastructure ||
         obj.cfg.awareness ||
@@ -286,7 +288,10 @@ export function parseStudy(text: string) {
   )
     fail();
   const plan: Plan = { team, from, closures: [] };
-  if (obj.version === 13) {
+  if (
+    obj.version === 13 ||
+    (obj.version === 14 && obj.plan.network !== undefined)
+  ) {
     plan.network = readNetwork(obj.plan.network);
     if (!plan.network.length) fail();
   } else if (obj.plan.network !== undefined) fail();

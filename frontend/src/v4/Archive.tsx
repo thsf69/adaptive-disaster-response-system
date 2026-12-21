@@ -5,7 +5,10 @@ import { parseStudy, studyVersion } from "./planning";
 import { StudyFile } from "./Studio";
 export type Study = ReturnType<typeof parseStudy>;
 type Entry = { id: number; date: string; study: Study };
-export const payload = (s: Study) => ({ version: studyVersion(s.plan), ...s });
+export const payload = (s: Study) => ({
+  version: studyVersion(s.plan, s.cfg),
+  ...s,
+});
 const key = "relay:replays:v11";
 const hosted =
   location.protocol === "file:" ||
@@ -17,7 +20,7 @@ function validated(data: Entry[]) {
       JSON.stringify({
         version:
           "infrastructure" in e.study.cfg
-            ? studyVersion(e.study.plan)
+            ? studyVersion(e.study.plan, e.study.cfg)
             : "city" in e.study.cfg
               ? 9
               : "crowd" in e.study.cfg
@@ -111,8 +114,8 @@ export function ArchiveView({
               </strong>
               <p>
                 {cities[e.study.cfg.city].name} · {e.study.cfg.population}{" "}
-                residents · Turn {e.study.turn} ·{" "}
-                {new Date(e.date).toLocaleString()}
+                residents · {e.study.cfg.dispatch === 2 && "Crew MAPPO · "}Turn{" "}
+                {e.study.turn} · {new Date(e.date).toLocaleString()}
               </p>
             </div>
             <button onClick={() => load(e.study)}>Restore</button>

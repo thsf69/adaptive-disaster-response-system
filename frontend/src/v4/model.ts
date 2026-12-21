@@ -1,3 +1,4 @@
+import { cooperate, type CrewTraining } from "./crews.ts";
 import { homesAt, landmark, restriction } from "./cities.ts";
 import { earlyResponse, infrastructure, sector, spans } from "./services.ts";
 import { weatherModel } from "./hazards.ts";
@@ -457,6 +458,7 @@ export function simulate(
   trainer?: Training,
   plan: Plan = emptyPlan,
   learn?: Rollout,
+  crews?: CrewTraining,
 ) {
   const grid = roadGrid(plan.network);
   const { pairs: links, lengths, adjacent, spans } = grid;
@@ -1229,8 +1231,22 @@ export function simulate(
     const dispatch = fleet.map((n) => route(n, roads, adjacent));
     // The optional learned policy shares a Q table across crews.
     // Each crew sees only remaining jobs after earlier crews have claimed.
-    const picks = new Map<number, number>();
-    if (c.dispatch) {
+    const picks =
+      c.dispatch === 2
+        ? cooperate(
+            frame,
+            fleet,
+            dispatch.map((d) => d.distance),
+            lastDemand,
+            crews,
+          )
+        : new Map<number, number>();
+    if (c.dispatch === 2) {
+      // Include staging moves even when current demand fits the road.
+      for (const k of picks.keys())
+        if (!jobs.some((j) => j.k === k)) jobs.push({ k, excess: 0 });
+    }
+    if (c.dispatch === 1) {
       const q = trainer?.q ?? learned,
         claimedJobs = new Set<number>();
       for (const [i, n] of fleet.entries()) {
@@ -1338,6 +1354,16 @@ export function simulate(
         : (busSafe - frame.busSafe) / Math.max(1, c.buses) / 10 -
           0.001 * frame.atRisk;
     lastDemand = roads.map((r) => r.demand);
+    if (crews && c.dispatch === 2) {
+      const extra = roads.reduce(
+        (s, r) => s + (r.crew ? Math.max(0, r.flow - r.limit + 9) : 0),
+        0,
+      );
+      const travel = frame.vehicles.filter((v) => v.node !== v.to).length;
+      crews.steps.at(-1)!.reward =
+        (extra - 0.15 * travel) / (9 * Math.max(1, c.teams)) -
+        (frame.roadQueue + 0.5 * frame.atRisk) / c.population;
+    }
     if (trainer)
       for (const [i, car] of frame.vehicles.entries()) {
         const decision = prevActions[i];

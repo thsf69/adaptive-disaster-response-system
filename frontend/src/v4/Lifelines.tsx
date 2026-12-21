@@ -115,7 +115,7 @@ function TrialPanel({ cfg, policy, plan, run, apply }: Props) {
   function save() {
     const data = trials.map((r) => ({ ...cfg, ...serializePlan(plan), ...r }));
     download(
-      "Relay-v13-generators.csv",
+      "Relay-v14-generators.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),

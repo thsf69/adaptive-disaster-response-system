@@ -58,7 +58,7 @@ def test_overlapping_intervals(example, kind):
 
 
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Needs test PostgreSQL")
-@pytest.mark.parametrize("version", [7, 8, 9, 11, 13])
+@pytest.mark.parametrize("version", [7, 8, 9, 11, 13, 14])
 def test_round_trip(monkeypatch, example, version):
     if version >= 8:
         example.update(version=version, policy="Balanced")
@@ -70,7 +70,9 @@ def test_round_trip(monkeypatch, example, version):
         example["plan"]["orders"][0].update(role="Helicopter", number=2)
     if version >= 11:
         example["cfg"].update(infrastructure=1, awareness=1, backup=3)
-    if version == 13:
+    if version == 14:
+        example["cfg"]["dispatch"] = 2
+    if version >= 13:
         example["plan"]["network"] = [
             {"edge": 0, "capacity": 0},
             {"edge": 169, "capacity": 24},
@@ -173,4 +175,23 @@ def test_network_validation(monkeypatch):
         [{"edge": 1, "capacity": 6, "unexpected": 0}],
     ]:
         plan["network"] = invalid
+        assert client.post(api, json=study).status_code == 422
+
+
+def test_crew_mappo_schema(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    study = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "examples" / "relay-v14.json"
+        ).read_text()
+    )
+    assert client.post(api, json=study).status_code == 503
+    study["version"] = 11
+    assert client.post(api, json=study).status_code == 422
+    study["version"] = 14
+    study["plan"]["network"] = []
+    assert client.post(api, json=study).status_code == 422
+    del study["plan"]["network"]
+    for dispatch in (0, 1, 3):
+        study["cfg"]["dispatch"] = dispatch
         assert client.post(api, json=study).status_code == 422

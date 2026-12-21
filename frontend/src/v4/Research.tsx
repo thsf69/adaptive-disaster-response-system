@@ -29,7 +29,7 @@ type Metric = (typeof metrics)[number];
 export function csv(cfg: Settings, plan: Plan, results: Row[]) {
   const rows = results.map((d) => ({ ...cfg, ...serializePlan(plan), ...d }));
   download(
-    "Relay-v13-" + cfg.hazard + "-" + results.length + ".csv",
+    "Relay-v14-" + cfg.hazard + "-" + results.length + ".csv",
     "text/csv",
     [
       Object.keys(rows[0]).join(","),

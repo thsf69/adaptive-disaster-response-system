@@ -431,11 +431,11 @@ function Findings({
         (count > 1 ? " on average." : ".");
   function save() {
     download(
-      "Relay-v13-command.json",
+      "Relay-v14-command.json",
       "application/json",
       JSON.stringify(
         {
-          version: studyVersion(o.plan),
+          version: studyVersion(o.plan, request.cfg),
           cfg: request.cfg,
           policy: request.policy,
           turn: t,
@@ -537,7 +537,7 @@ function Findings({
           <button
             onClick={() =>
               download(
-                "Relay-v13-comparison.csv",
+                "Relay-v14-comparison.csv",
                 "text/csv",
                 audit(request, ranked, goal, t),
               )

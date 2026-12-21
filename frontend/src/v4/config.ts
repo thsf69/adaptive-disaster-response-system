@@ -1,5 +1,6 @@
 import { cities } from "./cities.ts";
 import type { Settings } from "./model";
+export const dispatchNames = ["Greedy", "Q-learning", "Crew MAPPO"] as const;
 export const labels: Record<keyof Settings, string> = {
   city: "City",
   infrastructure: "Infrastructure",
@@ -58,7 +59,7 @@ export const label = (k: string, v: string | number) => {
     case "weather":
       return ["Clear", "Showers", "Storm"][+v];
     case "dispatch":
-      return ["Greedy", "Q-learning"][+v];
+      return dispatchNames[+v];
     case "busPolicy":
       return ["Demand", "Bus MAPPO", "Team MAPPO"][+v];
     case "priority":

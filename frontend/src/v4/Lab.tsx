@@ -81,9 +81,18 @@ import "./cities.css";
 import "./scenes.css";
 import { NetworkEditor } from "./NetworkEditor";
 import "./network.css";
+import { Learning } from "./Learning";
+import "./learning.css";
 import { places, condition, strideFor } from "./motion.ts";
 
-const pages = ["Simulation", "Experiments", "Saved runs", "Command", "Network"];
+const pages = [
+  "Simulation",
+  "Experiments",
+  "Saved runs",
+  "Command",
+  "Network",
+  "AI lab",
+];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
 const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
 function Modal({
@@ -411,6 +420,7 @@ export default function Lab() {
     Archive,
     RadioTower,
     Waypoints,
+    BrainCircuit,
   ];
   const hazardIcon = {
     Compound: <Zap />,
@@ -460,10 +470,10 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V13</em>
+          Relay <em>V14</em>
         </div>
         <nav className="nav7">
-          {[0, 4, 3, 1, 2].map((i) => {
+          {[0, 4, 3, 5, 1, 2].map((i) => {
             const p = pages[i];
             const Icon = navIcons[i];
             return (
@@ -538,6 +548,7 @@ export default function Lab() {
                   "Saved runs",
                   "Emergency command center",
                   "Street network studio",
+                  "AI policy lab",
                 ][page]
               }
             </h1>
@@ -591,6 +602,25 @@ export default function Lab() {
             </button>
           </div>
         </div>
+        {page === 5 && (
+          <Learning
+            key={JSON.stringify([cfg, plan, policy])}
+            {...{ cfg, plan, run, t, seek, policy }}
+            replay={(chosen, d) => {
+              config({ ...cfg, dispatch: d });
+              choose(policies.indexOf(chosen));
+              change(0);
+              go(0);
+              window.scrollTo(0, 0);
+            }}
+            inspect={(id) => {
+              change(1);
+              go(0);
+              pickRoad(id);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {page === 4 && (
           <NetworkEditor
             key={JSON.stringify([
@@ -1319,7 +1349,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 13.0</span>
+          emergency guidance.<span>Relay 14.0</span>
         </footer>
       </div>
       {modal && (
@@ -1432,8 +1462,8 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                Custom road networks use V13 files. Standard plans keep the V11
-                format. Import V6–V9, V11 or V13 files.
+                Crew MAPPO saves V14 files. Other plans keep the V13 network or
+                V11 standard format. Import V6–V9, V11, V13 or V14 files.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />

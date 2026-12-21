@@ -1,4 +1,4 @@
-"""Portable V7–V9, V11 and V13 replay inputs. Use only on a private development server."""
+"""Portable V7–V9, V11, V13 and V14 replay inputs. Use only on a private development server."""
 
 import os
 from typing import Literal
@@ -30,7 +30,7 @@ class Config(Strict):
     engines: Literal[0, 1, 2, 4]
     damage: Literal[0, 1]
     weather: Literal[0, 1, 2]
-    dispatch: Literal[0, 1]
+    dispatch: Literal[0, 1, 2]
     buses: Literal[0, 1, 2, 4]
     traffic: Literal[0, 24, 48, 72, 144]
     families: Literal[0, 15, 30, 50]
@@ -93,7 +93,7 @@ class Plan(Strict):
 
 
 class Study(Strict):
-    version: Literal[7, 8, 9, 11, 13]
+    version: Literal[7, 8, 9, 11, 13, 14]
     turn: int = Field(ge=0, le=30)
     policy: Literal["Forecast", "Reactive", "Distance", "Adaptive", "Balanced"]
     cfg: Config
@@ -136,6 +136,14 @@ class Study(Strict):
             "Engine": self.cfg.engines,
             "Bus": self.cfg.buses,
         }
+        if (self.version == 14) != (self.cfg.dispatch == 2):
+            raise ValueError("Use V14 for Crew MAPPO")
+        if (
+            self.version == 14
+            and "network" in self.plan.model_fields_set
+            and not self.plan.network
+        ):
+            raise ValueError("Omit empty network edits")
         if self.version == 13 and not self.plan.network:
             raise ValueError("Missing network edits")
         if self.version < 13 and "network" in self.plan.model_fields_set:
