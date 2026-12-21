@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
   emptyPlan,
+  scenarioBase,
   extraIntake,
   turns,
   summary,
@@ -48,7 +49,7 @@ export function StudyFile({
       <button
         onClick={() =>
           download(
-            "Relay-v14-plan.json",
+            "Relay-v15-plan.json",
             "application/json",
             JSON.stringify(
               { version: studyVersion(plan, cfg), cfg, policy, turn: t, plan },
@@ -131,7 +132,7 @@ function Optimizer({ cfg, plan, policy, update }: Omit<Common, "t"> & Edit) {
       ...metrics,
     }));
     download(
-      "Relay-v14-placement.csv",
+      "Relay-v15-placement.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),
@@ -264,7 +265,10 @@ export function PlanPanel({
   }) {
   const segment = run.frames[t].roads.find((r) => r.id === edge)!;
   const [length, duration] = useState(5);
-  const base = useMemo(() => summary(simulate(cfg, policy)), [cfg, policy]),
+  const base = useMemo(
+      () => summary(simulate(cfg, policy, undefined, scenarioBase(plan))),
+      [cfg, policy, plan.crisis],
+    ),
     current = summary(run);
   const closure = { edge, from: t, until: Math.min(turns, t + length) };
   const msg =
@@ -390,12 +394,15 @@ export function PlanPanel({
         })}
         <p>
           Base uses the same scenario and routing without added closures,
-          network edits, dispatch orders or intake support.
+          network edits, dispatch orders or intake support.{" "}
+          {plan.crisis &&
+            "The secondary event remains active in Base with no shared reserve."}
         </p>
         {(plan.closures.length > 0 ||
           plan.team >= 0 ||
           !!plan.orders?.length ||
-          !!plan.network?.length) && (
+          !!plan.network?.length ||
+          !!plan.crisis) && (
           <button onClick={() => update(emptyPlan)}>Clear plan</button>
         )}
       </section>
@@ -404,6 +411,7 @@ export function PlanPanel({
           cfg,
           policy,
           plan.network,
+          plan.crisis,
           plan.closures,
           plan.from,
           plan.orders,

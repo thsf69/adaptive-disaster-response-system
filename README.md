@@ -4,6 +4,50 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
+## Relay V15 · Cascading failures and shared power
+
+Open **Cascades** in Port Meridian. The default preview adds a cloudburst to the existing compound scenario at T04, centered on sector A's feeder. Select **First overload** to inspect the sector that lost power after its neighbor failed. Move the slider or select any timeline cell to review intake, drainage and reserve use. The preview leaves your city unchanged until you select **Apply to city**.
+
+### Which sectors should receive power?
+
+Select **Compare 7 rules** and preview a row. Each trial keeps the secondary event, routing, network, orders, generator and population fixed. **No reserve** measures the same disaster with shared battery dispatch disabled. This is different from removing the event entirely. To reproduce the example, load [relay-v15.json](examples/relay-v15.json) via **Export → Load plan**. The file uses Balanced routing, Greedy crews, 1,200 residents, seed 42, no fixed generator, 12 charges and one output.
+
+| Allocation | Sheltered at T30 | Exposure | Queue turns | Outage turns | Overload trips | Charges used |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No reserve | 1,024 | 5,607 | 2,556 | 102 | 1 | 0 |
+| Most demand | 1,099 | 4,457 | 2,445 | 90 | 1 | 12 |
+| Longest outage | 1,061 | 5,054 | 2,303 | 89 | 0 | 12 |
+| A first | 1,114 | 4,317 | 2,686 | 90 | 1 | 12 |
+| B first | 1,022 | 5,590 | 2,568 | 90 | 1 | 12 |
+| C first | 1,045 | 5,018 | 2,339 | 90 | 1 | 12 |
+| D first | 1,041 | 5,212 | 2,276 | 89 | 0 | 12 |
+
+In this single synthetic replay, A first admits 90 more residents than No reserve and increases waiting by 130 person-turns. D first minimizes waiting and admits 73 fewer residents than A first. Most demand admits 75 more residents than No reserve while reducing waiting by 111 person-turns. Different scenarios can reverse the ranking.
+
+Exposure and waiting count person-turns. One unpowered sector for one turn counts as one outage turn, so four sectors can accumulate 120 outage turns. Trips count new paired-feeder failures even when backup power covers the loss. The timeline and **Power ledger CSV** cover T00–T29. Each of the 120 ledger rows describes one sector and turn. Charge balances repeat for all four sectors in a turn. Sum only the charge-used column to count consumption.
+
+### How the model works
+
+- Select a sector and a start between T01 and T24. Aftershock adds three turns of localized shaking, Cloudburst adds three turns of water tracked through the runoff and drainage ledger, and Ignition starts a local fire subject to the existing spread, rain and suppression rules. A secondary event can occur with any primary hazard. Linked services are required.
+- Starting at the event turn, A and B share one electrical tie and C and D share another. When an unpowered feeder has direct damage, its healthy partner carries extra load. Two consecutive turns of that transfer trip the partner on the following turn for up to three turns. A damaged or tripped partner cannot carry the extra load. Paired trips alone cannot propagate back. Direct damage takes precedence.
+- The optional fixed generator gets first use of its separate eight-turn fuel allocation. The shared reserve has 6, 12 or 18 charges and one or two simultaneous outputs. Each charge covers one unpowered sector for one turn. It restores nominal intake and supports signals immediately. Drainage uses the previous turn's power. Road damage, separate signal failures and explicit intake halts still apply.
+- Most demand scores each sector by the number of residents outside there plus four times its previous blocked intake count. Longest outage prioritizes consecutive unpowered turns since the event. Sector-first rules cover the named sector when needed and use demand for other outputs. The other metric and then sector ID break ties. No strategy reads future outcomes.
+- **Apply to city** keeps the selected turn and response plan. Choose **Coordinate response** to test fleet orders and intake teams in that replay. To remove only the added event and shared reserve, use **Edit cascade → Remove event from city**. A V15 plan stores the six inputs under `plan.crisis`. It works with Crew MAPPO, custom bridges, saved runs, the optional PostgreSQL archive and offline imports. Studies without a secondary event keep their earlier formats.
+
+The thresholds, grid ties, battery charges and event intensities are illustrative. This model has no operational or field validation.
+
+## Proposed roadmap after V15
+
+Five development phases remain if the project continues through V20. These are targets for future work.
+
+| Phase | Proposed milestone |
+| --- | --- |
+| V16 | Profile memory and speed, then validate larger populations toward 50,000–100,000 agents. |
+| V17 | Add shared command sessions, permissions by role and a change history. |
+| V18 | Add a research assistant that explains comparisons using recorded simulation evidence. |
+| V19 | Automate deployment, database operations, CI/CD and monitoring. |
+| V20 | Complete integration, validation, performance tuning, documentation and research packaging. |
+
 ## Relay V14 · AI policy lab
 
 Open **AI lab → Run 15 trials**. The lab runs every combination of five routing methods and three road crew policies. Each cell uses the same city, hazard, population seed, fleet, network edits and orders. Pick **3**, **5** or **10** matched seeds to repeat the comparison on consecutive seeds starting with the selected one. Trials run locally in a worker with a main-thread fallback. Cancel stops the batch and discards partial results.
@@ -278,9 +322,9 @@ The placement tool directly simulates all five choices. Select **Most sheltered*
 - Pick any street on the map or use the road list. The selected turn is the start. Close it for 1, 3, 5 or 10 turns or until the simulation ends. A scheduled closure blocks pedestrians and all responder travel in both directions. Existing hazards, bridge closures or debris can keep it closed after expiry. Use the schedule to revisit or remove an edit. Changes recompute the complete replay deterministically.
 - The interface displays inclusive turn ranges. Internally each interval includes `from` and excludes `until`. Movement takes place at turns 0–29. A maximum of 24 scheduled closures is supported. Overlapping intervals on a single road are rejected. Adjacent intervals are allowed.
 - **Districts** groups residents by their starting junction in six groups of four columns by four rows. Counts stay with the home district throughout travel. Risk is measured at current locations. Click a district for the highest-risk resident still outside, if any. Pick a resident by ID or click a step to jump to that turn. The route is a trace of simulated movements through admission or turn 30. The dashed section shows subsequent steps in this replay and is never used by the controller.
-- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V14 accepts V6 through V9, V11, V13 and V14 files up to 64 KiB. V10 saved plans in V9 format. Imported legacy plans keep linked services and adaptive readiness disabled. V6–V8 plans use Meridian Classic with aircraft disabled. The studio reads the most recent available V9, V8 or V7 browser archive until the first save in V11 format, keeping older copies intact. **Load plan** validates those fields and regenerates the replay locally. It retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
+- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V15 accepts V6 through V9, V11 and V13 through V15 files up to 64 KiB. V10 saved plans in V9 format. Imported legacy plans keep linked services and adaptive readiness disabled. V6–V8 plans use Meridian Classic with aircraft disabled. The studio reads the most recent available V9, V8 or V7 browser archive until the first save in V11 format, keeping older copies intact. **Load plan** validates those fields and regenerates the replay locally. It retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
 - Browser storage holds up to 25 snapshots for the current origin. Restore recomputes all frames with the installed simulator. Local storage availability for a standalone file varies by browser. Use JSON for long-term storage.
-- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 through V9, V11, V13 and V14 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
+- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 through V9, V11 and V13 through V15 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
 
 ### Model assumptions
 
@@ -330,7 +374,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V14
+### Build and test V15
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -342,7 +386,7 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v14.html
+python standalone.py Relay-v15.html
 ```
 
 The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
@@ -350,6 +394,7 @@ The portable HTML embeds both labs, styles, scripts and fonts. Open it directly 
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python check_cascades.py
 python check_learning.py
 python check_network.py
 python check_command.py
@@ -358,11 +403,11 @@ python check_planner.py
 python check_dashboard.py
 ```
 
-These check forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
+These check cascading failures and reserve allocation, forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_cascades.py`, `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V14 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V15 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -420,6 +465,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v14.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v15.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

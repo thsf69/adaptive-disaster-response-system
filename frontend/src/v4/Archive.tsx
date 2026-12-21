@@ -114,7 +114,9 @@ export function ArchiveView({
               </strong>
               <p>
                 {cities[e.study.cfg.city].name} · {e.study.cfg.population}{" "}
-                residents · {e.study.cfg.dispatch === 2 && "Crew MAPPO · "}Turn{" "}
+                residents ·{" "}
+                {e.study.plan.crisis && e.study.plan.crisis.event + " · "}
+                {e.study.cfg.dispatch === 2 && "Crew MAPPO · "}Turn{" "}
                 {e.study.turn} · {new Date(e.date).toLocaleString()}
               </p>
             </div>

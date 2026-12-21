@@ -83,6 +83,9 @@ import { NetworkEditor } from "./NetworkEditor";
 import "./network.css";
 import { Learning } from "./Learning";
 import "./learning.css";
+import { Cascades } from "./Cascades";
+import { describeCrisis } from "./cascade";
+import "./cascades.css";
 import { places, condition, strideFor } from "./motion.ts";
 
 const pages = [
@@ -92,6 +95,7 @@ const pages = [
   "Command",
   "Network",
   "AI lab",
+  "Cascades",
 ];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
 const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
@@ -314,8 +318,18 @@ export default function Lab() {
         )
       )
         return false;
-      assign({ ...plan, orders });
     }
+    if (plan.crisis && !next.infrastructure) {
+      if (
+        !confirm(
+          "Switching off linked services removes your secondary event and shared reserve. Continue?",
+        )
+      )
+        return false;
+      const { crisis, ...rest } = plan;
+      assign(orders ? { ...rest, orders } : rest);
+    } else if (orders && orders.length !== plan.orders?.length)
+      assign({ ...plan, orders });
     play(false);
     if (tab !== 4 || resident >= next.population) trace(-1);
     compare(-1);
@@ -421,6 +435,7 @@ export default function Lab() {
     RadioTower,
     Waypoints,
     BrainCircuit,
+    Zap,
   ];
   const hazardIcon = {
     Compound: <Zap />,
@@ -462,7 +477,8 @@ export default function Lab() {
     plan.team >= 0 ||
     plan.closures.length > 0 ||
     !!plan.orders?.length ||
-    !!plan.network?.length;
+    !!plan.network?.length ||
+    !!plan.crisis;
   return (
     <main className="lab relay7">
       <header>
@@ -470,10 +486,10 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V14</em>
+          Relay <em>V15</em>
         </div>
         <nav className="nav7">
-          {[0, 4, 3, 5, 1, 2].map((i) => {
+          {[0, 4, 6, 3, 5, 1, 2].map((i) => {
             const p = pages[i];
             const Icon = navIcons[i];
             return (
@@ -549,6 +565,7 @@ export default function Lab() {
                   "Emergency command center",
                   "Street network studio",
                   "AI policy lab",
+                  "Cascading failures",
                 ][page]
               }
             </h1>
@@ -602,6 +619,23 @@ export default function Lab() {
             </button>
           </div>
         </div>
+        {page === 6 && (
+          <Cascades
+            key={JSON.stringify(plan.crisis)}
+            {...{ cfg, policy, plan, run, t }}
+            enable={() =>
+              config({ ...cfg, city: cfg.city || 1, infrastructure: 1 })
+            }
+            apply={(next, time) => {
+              update(next);
+              remember(null);
+              seek(time);
+              change(0);
+              go(0);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {page === 5 && (
           <Learning
             key={JSON.stringify([cfg, plan, policy])}
@@ -655,6 +689,29 @@ export default function Lab() {
         )}
         {page === 0 && (
           <>
+            {plan.crisis && (
+              <div className="current15">
+                <Zap />
+                <span>{describeCrisis(plan.crisis)}</span>
+                <button
+                  onClick={() => {
+                    play(false);
+                    go(3);
+                  }}
+                >
+                  <RadioTower />
+                  Coordinate response
+                </button>
+                <button
+                  onClick={() => {
+                    play(false);
+                    go(6);
+                  }}
+                >
+                  Edit cascade
+                </button>
+              </div>
+            )}
             {last && plan === last.after && (
               <div className="applied12" role="status">
                 <RadioTower />
@@ -1349,7 +1406,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 14.0</span>
+          emergency guidance.<span>Relay 15.0</span>
         </footer>
       </div>
       {modal && (
@@ -1462,8 +1519,9 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                Crew MAPPO saves V14 files. Other plans keep the V13 network or
-                V11 standard format. Import V6–V9, V11, V13 or V14 files.
+                Apply a cascade to save it in a V15 plan. Other plans keep the
+                V14 crew, V13 network or V11 standard format. Import V6–V9, V11
+                or V13–V15 files.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />

@@ -563,7 +563,7 @@ function draw(
     const sector = f.services?.sectors[i];
     const color = closed
       ? "#ff856e"
-      : sector?.generator
+      : sector?.generator || sector?.battery
         ? "#91baff"
         : sector?.powered === false
           ? "#ffb16f"

@@ -1,3 +1,4 @@
+import { controlGrid, type Crisis, type ResourceDemand } from "./cascade.ts";
 // Four fictional power service areas. Labels correspond to the shelter in each
 // quadrant. Junctions, water and stress are dimensionless simulation inputs.
 export const feeders = [26, 31, 64, 56];
@@ -7,8 +8,13 @@ export const reserve = 8;
 export const passiveDrainage = 0.45;
 export const spans = [38, 41, 45];
 type Hazard = { water: number; fire: number; quake: number };
-type Failure = "Flood" | "Fire" | "Quake" | "";
-export function infrastructure(backup: number, crossings = spans) {
+type Failure = "Flood" | "Fire" | "Quake" | "Overload" | "";
+export function infrastructure(
+  backup: number,
+  crossings = spans,
+  crisis?: Crisis,
+) {
+  const control = crisis ? controlGrid(crisis) : undefined;
   const pending = feeders.map(() => ({
     cause: "" as Failure,
     clear: 0,
@@ -19,8 +25,13 @@ export function infrastructure(backup: number, crossings = spans) {
   let power = feeders.map(() => true);
   return {
     power: () => power,
-    advance(t: number, hazards: Hazard[]) {
-      const sectors = pending.map((p, s) => {
+    advance(
+      t: number,
+      hazards: Hazard[],
+      demand?: ResourceDemand,
+      terminal = false,
+    ) {
+      const zones = pending.map((p, s) => {
         const node = feeders[s],
           h = hazards[node];
         const trigger: Failure =
@@ -45,16 +56,39 @@ export function infrastructure(backup: number, crossings = spans) {
             p.since = -1;
           }
         }
-        const generator = !!p.cause && s === backup && remaining > 0;
-        const powered = !p.cause || generator;
+
         return {
           ...p,
           node,
-          powered,
-          generator,
           remaining: s === backup ? remaining : 0,
           // Water moved before this turn's failures were observed.
           drainage: power[s] ? 1 : passiveDrainage,
+        };
+      });
+      const fixed = remaining > 0 && !(crisis && terminal) ? backup : -1;
+      if (control && !demand) throw Error("Missing demand for crisis");
+      const allocation =
+        control && demand
+          ? control(
+              t,
+              zones.map((s) => !!s.cause),
+              fixed,
+              demand,
+              terminal,
+            )
+          : undefined;
+      const sectors = zones.map((s, i) => {
+        const relay = allocation?.relay[i] ?? -1;
+        const battery = allocation?.targets.includes(i) ?? false;
+        const cause = relay >= 0 ? ("Overload" as const) : s.cause;
+        const generator = i === fixed && !!cause;
+        return {
+          ...s,
+          cause,
+          since: relay >= 0 ? relay : s.since,
+          battery,
+          generator,
+          powered: !cause || generator || battery,
         };
       });
       if (sectors.some((x) => x.generator)) remaining--;
@@ -76,7 +110,7 @@ export function infrastructure(backup: number, crossings = spans) {
           capacity: loss >= 1 ? 0 : loss >= 0.35 ? 0.5 : 1,
         };
       });
-      return { sectors, bridges };
+      return { sectors, bridges, allocation };
     },
   };
 }

@@ -1,4 +1,4 @@
-"""Exercise the street network editor on the portable V14 build or a local server."""
+"""Exercise the street network editor on the portable V15 build or a local server."""
 
 import json
 import os
@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v14.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v15.html").resolve().as_uri()
     )
 
     def click(label):

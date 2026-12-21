@@ -312,15 +312,20 @@ function setup(
       tag.style.top = (1 - p.y) * 50 + "%";
       const service = latest.run.frames[latest.t].services?.sectors[i];
       tag.classList.toggle("limited11", service?.powered === false);
-      tag.classList.toggle("backup11", !!service?.generator);
+      tag.classList.toggle(
+        "backup11",
+        !!service?.generator || !!service?.battery,
+      );
       tag.title =
         "Inspect shelter " +
         "ABCD"[i] +
-        (service?.generator
-          ? " · Backup"
-          : service?.powered === false
-            ? " · Limited power"
-            : "");
+        (service?.battery
+          ? " · Shared reserve"
+          : service?.generator
+            ? " · Backup"
+            : service?.powered === false
+              ? " · Limited power"
+              : "");
       tag.classList.toggle(
         "halt",
         (latest.t >= 5 && latest.off === i) ||

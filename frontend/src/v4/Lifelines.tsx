@@ -30,7 +30,13 @@ import "./lifelines.css";
 
 type Zone = ServiceFrame["sectors"][number];
 const status = (s: Zone) =>
-  s.generator ? "Backup" : s.powered ? "Online" : "Outage";
+  s.battery
+    ? "Reserve"
+    : s.generator
+      ? "Backup"
+      : s.powered
+        ? "Online"
+        : "Outage";
 const code = (s: number) => "ABCD"[s];
 const pct = (v: number) => Math.round(100 * v) + "%";
 const names = ["West", "Central", "East"];
@@ -48,9 +54,11 @@ export function ServiceCard({ f, open }: { f: Frame; open: () => void }) {
         <small>
           {offline
             ? offline + " offline"
-            : sectors.some((s) => s.generator)
-              ? "Backup active"
-              : "All online"}
+            : sectors.some((s) => s.battery)
+              ? "Reserve active"
+              : sectors.some((s) => s.generator)
+                ? "Backup active"
+                : "All online"}
         </small>
       </h2>
       <button onClick={open} aria-label="Open city lifelines">
@@ -115,7 +123,7 @@ function TrialPanel({ cfg, policy, plan, run, apply }: Props) {
   function save() {
     const data = trials.map((r) => ({ ...cfg, ...serializePlan(plan), ...r }));
     download(
-      "Relay-v14-generators.csv",
+      "Relay-v15-generators.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),
@@ -386,11 +394,13 @@ export function Lifelines(props: Props) {
                     : ""}
                 </p>
                 <p>
-                  {s.cause
-                    ? "Recovery needs three consecutive turns below 48% on all three measures (" +
-                      s.clear +
-                      "/3). "
-                    : ""}
+                  {s.cause === "Overload"
+                    ? "The paired feeder overloaded this sector for up to three turns. "
+                    : s.cause
+                      ? "Recovery needs three consecutive turns below 48% on all three measures (" +
+                        s.clear +
+                        "/3). "
+                      : ""}
                   Drainage uses the previous turn’s power. Separate quake
                   outages can still disable signals.
                 </p>

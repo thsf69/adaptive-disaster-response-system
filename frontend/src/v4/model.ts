@@ -1,6 +1,13 @@
 import { cooperate, type CrewTraining } from "./crews.ts";
 import { homesAt, landmark, restriction } from "./cities.ts";
-import { earlyResponse, infrastructure, sector, spans } from "./services.ts";
+import { type Crisis, pulse, separation } from "./cascade.ts";
+import {
+  earlyResponse,
+  infrastructure,
+  sector,
+  spans,
+  feeders,
+} from "./services.ts";
 import { weatherModel } from "./hazards.ts";
 import { assignFlight, distance, flight, manifest } from "./rescue.ts";
 import { outlook, type Observation } from "./outlook.ts";
@@ -353,6 +360,7 @@ export type Order = {
   until: number;
 };
 export type Plan = {
+  crisis?: Crisis;
   network?: RoadEdit[];
   orders?: Order[];
   closures: Closure[];
@@ -360,6 +368,10 @@ export type Plan = {
   from: number;
 };
 export const emptyPlan: Plan = { closures: [], team: -1, from: 0 };
+export const scenarioBase = (plan: Plan): Plan =>
+  plan.crisis
+    ? { ...emptyPlan, crisis: { ...plan.crisis, rule: "No reserve" } }
+    : emptyPlan;
 export const extraIntake = 12;
 export const signals = [14, 17, 21, 38, 41, 45, 50, 53, 57, 74, 77, 81];
 function firstStep(
@@ -468,8 +480,9 @@ export function simulate(
   const cars = cityTraffic(c),
     routing = sites.map((n) => incremental(adjacent, n));
   const advance = c.city ? weatherModel(c) : null;
+  const crisis = c.city && c.infrastructure ? plan.crisis : undefined;
   const network =
-    c.city && c.infrastructure ? infrastructure(c.backup, spans) : null;
+    c.city && c.infrastructure ? infrastructure(c.backup, spans, crisis) : null;
   const disconnected = nodes.map(() => 0);
   let rescued = 0;
   let busSafe = 0,
@@ -526,6 +539,14 @@ export function simulate(
   for (let t = 0; t <= turns; t++) {
     const rainfall = rain(c, t);
     const observed = field(c, t);
+    const hit = pulse(crisis, t, feeders);
+    if (hit?.event === "Aftershock")
+      for (const [i, h] of observed.entries())
+        h.quake = Math.max(
+          h.quake,
+          0.96 - 0.18 * hit.elapsed - 0.14 * separation(i, hit.node),
+        );
+    if (hit?.event === "Ignition" && !hit.elapsed) ignited[hit.node] = t;
     // Damaged utility corridors trigger independent, time-limited outages
     // and delayed local ignition. Water attenuates secondary heat.
     if (c.cascade) {
@@ -553,6 +574,7 @@ export function simulate(
       ignited,
       suppression,
       network?.power(),
+      hit,
     );
     const hazards =
       state?.hazards ??
@@ -581,7 +603,13 @@ export function simulate(
       ),
       prev = prior ?? risk;
     prior = risk;
-    const services = network?.advance(t, hazards);
+    let demand;
+    if (crisis) {
+      const outside = [0, 0, 0, 0];
+      for (const p of people) if (p.arrived < 0) outside[sector(p.node)]++;
+      demand = { outside, waiting: priorIntake };
+    }
+    const services = network?.advance(t, hazards, demand, t === turns);
     if (services && c.traffic)
       for (const n of signals)
         if (!services.sectors[sector(n)].powered) lights[n] = 2;

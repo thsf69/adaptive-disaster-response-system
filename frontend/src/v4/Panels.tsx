@@ -37,14 +37,29 @@ export function alerts(run: Run, c: Settings, plan: Plan) {
     const prior = run.frames[t - 1];
     const push = (label: string, node: number, kind = "alert") =>
       list.push({ t, label, node, kind });
+    if (plan.crisis?.start === t && f.services)
+      push(
+        plan.crisis.event + " in sector " + "ABCD"[plan.crisis.area],
+        f.services.sectors[plan.crisis.area].node,
+      );
+    if (f.services?.allocation?.before && !f.services.allocation.remaining)
+      push("Shared reserve depleted", -1);
     if (prior && f.rescued > prior.rescued)
       push(f.rescued - prior.rescued + " admitted by air", -1, "status");
     f.services?.sectors.forEach((s, i) => {
       const prev = prior?.services?.sectors[i],
         prefix = "Sector " + "ABCD"[i] + " · ";
-      if (s.generator && !prev?.generator)
+      if (s.cause === "Overload" && s.since === t)
+        push(prefix + "overload from " + "ABCD"[i ^ 1], s.node);
+      if (s.battery && !prev?.battery)
+        push(prefix + "shared reserve on", s.node, "status");
+      else if (s.generator && !prev?.generator)
         push(prefix + s.cause + " trip, backup on", s.node, "status");
-      else if (!s.powered && prev?.powered !== false)
+      else if (
+        !s.powered &&
+        prev?.powered !== false &&
+        !(s.cause === "Overload" && s.since === t)
+      )
         push(
           prefix + (prev?.generator ? "fuel depleted" : s.cause + " trip"),
           s.node,
@@ -62,7 +77,11 @@ export function alerts(run: Run, c: Settings, plan: Plan) {
         );
     });
     if (!t) push(c.hazard + " scenario started", -1, "status");
-    if (t === 7 && f.hazards.some((h) => h.quake > 0))
+    if (
+      t === 7 &&
+      (c.hazard === "Earthquake" || c.hazard === "Compound") &&
+      f.hazards.some((h) => h.quake > 0)
+    )
       push("Aftershock in East Heights", 31);
     if (t === 5 && c.outage >= 0)
       push(siteName(c.outage) + " intake halted", sites[c.outage]);

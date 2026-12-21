@@ -12,6 +12,7 @@
 .Outage {
   --state: #ffb16f;
 }
+.Reserve,
 .Backup {
   --state: #91baff;
 }

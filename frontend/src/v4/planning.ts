@@ -38,8 +38,9 @@ export const closureName = (x: Closure) =>
   " · T" +
   x.from +
   (x.until === x.from + 1 ? "" : "–" + (x.until - 1));
+import { readCrisis } from "./cascade.ts";
 export const studyVersion = (plan: Plan, cfg?: Settings) =>
-  cfg?.dispatch === 2 ? 14 : plan.network?.length ? 13 : 11;
+  plan.crisis ? 15 : cfg?.dispatch === 2 ? 14 : plan.network?.length ? 13 : 11;
 export const describeNetwork = (plan: Plan) =>
   (plan.network ?? [])
     .map(
@@ -74,6 +75,16 @@ export function readNetwork(value: unknown): RoadEdit[] {
 }
 export const serializePlan = (plan: Plan) => ({
   network: describeNetwork(plan),
+  ...(plan.crisis
+    ? {
+        secondary: plan.crisis.event,
+        affectedSector: plan.crisis.area,
+        eventTurn: plan.crisis.start,
+        batteryBudget: plan.crisis.energy,
+        batteryOutputs: plan.crisis.channels,
+        reserveRule: plan.crisis.rule,
+      }
+    : {}),
   team: siteName(plan.team),
   orders: (plan.orders ?? [])
     .map(
@@ -234,17 +245,20 @@ export const options = {
 export const settingsKeys = Object.keys(options) as (keyof Settings)[];
 export function parseStudy(text: string) {
   const fail = (): never => {
-    throw new Error("Choose a valid Relay V6–V9, V11, V13 or V14 plan.");
+    throw new Error("Choose a valid Relay V6–V9, V11, V13, V14 or V15 plan.");
   };
   const ok = (x: number, range: number) =>
     Number.isInteger(x) && x >= 0 && x < range;
   if (text.length > 65536) fail();
   const obj = JSON.parse(text);
   if (
-    ![6, 7, 8, 9, 11, 13, 14].includes(obj?.version) ||
+    ![6, 7, 8, 9, 11, 13, 14, 15].includes(obj?.version) ||
     !obj.cfg ||
     !obj.plan ||
-    (obj.version === 14) !== (obj.cfg.dispatch === 2) ||
+    (obj.version === 15
+      ? !obj.cfg.infrastructure
+      : (obj.version === 14) !== (obj.cfg.dispatch === 2) ||
+        obj.plan.crisis !== undefined) ||
     (obj.version < 11 &&
       (obj.cfg.infrastructure ||
         obj.cfg.awareness ||
@@ -288,9 +302,10 @@ export function parseStudy(text: string) {
   )
     fail();
   const plan: Plan = { team, from, closures: [] };
+  if (obj.version === 15) plan.crisis = readCrisis(obj.plan.crisis);
   if (
     obj.version === 13 ||
-    (obj.version === 14 && obj.plan.network !== undefined)
+    (obj.version >= 14 && obj.plan.network !== undefined)
   ) {
     plan.network = readNetwork(obj.plan.network);
     if (!plan.network.length) fail();

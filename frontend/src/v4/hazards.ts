@@ -1,3 +1,4 @@
+import { type Pulse, separation } from "./cascade.ts";
 import { cities, junction, terrain } from "./cities.ts";
 import { passiveDrainage, sector } from "./services.ts";
 import type { Settings } from "./model.ts";
@@ -36,15 +37,26 @@ export function weatherModel(c: Settings) {
     ignited: number[],
     suppression: number[],
     power?: boolean[],
+    burst?: Pulse,
   ) {
     let inflow = 0,
       drained = 0;
-    if (c.hazard === "Flood" || c.hazard === "Compound") {
+    const river = c.hazard === "Flood" || c.hazard === "Compound";
+    if (
+      river ||
+      burst?.event === "Cloudburst" ||
+      water.some((h) => h > 0) ||
+      soil.some((h) => h > 0)
+    ) {
       const crest = Math.max(0, Math.sin((Math.PI * (t + 2)) / 22));
       for (const i of grid) {
         const input =
-          0.022 * rain +
-          (banks.includes(i)
+          (burst?.event === "Cloudburst"
+            ? Math.max(0, 0.88 - 0.22 * separation(i, burst.node)) *
+              (1 - 0.2 * burst.elapsed)
+            : 0) +
+          (river ? 0.022 * rain : 0) +
+          (river && banks.includes(i)
             ? (0.12 + 0.074 * c.severity) *
               (0.26 + crest) *
               (t === 0 ? 3 : t >= 20 ? 0 : 1) *

@@ -1,4 +1,4 @@
-"""Portable V7–V9, V11, V13 and V14 replay inputs. Use only on a private development server."""
+"""Portable V7–V9, V11, V13, V14 and V15 replay inputs. Use only on a private development server."""
 
 import os
 from typing import Literal
@@ -84,7 +84,25 @@ def stock_capacities():
 CAPACITIES = stock_capacities()
 
 
+class Crisis(Strict):
+    event: Literal["Aftershock", "Cloudburst", "Ignition"]
+    area: int = Field(ge=0, le=3)
+    start: int = Field(ge=1, le=24)
+    energy: Literal[6, 12, 18]
+    channels: int = Field(ge=1, le=2)
+    rule: Literal[
+        "No reserve",
+        "Most demand",
+        "Longest outage",
+        "A first",
+        "B first",
+        "C first",
+        "D first",
+    ]
+
+
 class Plan(Strict):
+    crisis: Crisis | None = None
     network: list[RoadEdit] = Field(default_factory=list, max_length=172)
     from_: int = Field(alias="from", ge=0, le=29)
     team: int = Field(ge=-1, le=3)
@@ -93,7 +111,7 @@ class Plan(Strict):
 
 
 class Study(Strict):
-    version: Literal[7, 8, 9, 11, 13, 14]
+    version: Literal[7, 8, 9, 11, 13, 14, 15]
     turn: int = Field(ge=0, le=30)
     policy: Literal["Forecast", "Reactive", "Distance", "Adaptive", "Balanced"]
     cfg: Config
@@ -136,10 +154,15 @@ class Study(Strict):
             "Engine": self.cfg.engines,
             "Bus": self.cfg.buses,
         }
-        if (self.version == 14) != (self.cfg.dispatch == 2):
+        if self.version == 15:
+            if not self.plan.crisis or not self.cfg.infrastructure:
+                raise ValueError("V15 requires a secondary event and linked services")
+        elif "crisis" in self.plan.model_fields_set:
+            raise ValueError("Use V15 for cascades")
+        elif (self.version == 14) != (self.cfg.dispatch == 2):
             raise ValueError("Use V14 for Crew MAPPO")
         if (
-            self.version == 14
+            self.version >= 14
             and "network" in self.plan.model_fields_set
             and not self.plan.network
         ):

@@ -58,7 +58,7 @@ def test_overlapping_intervals(example, kind):
 
 
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Needs test PostgreSQL")
-@pytest.mark.parametrize("version", [7, 8, 9, 11, 13, 14])
+@pytest.mark.parametrize("version", [7, 8, 9, 11, 13, 14, 15])
 def test_round_trip(monkeypatch, example, version):
     if version >= 8:
         example.update(version=version, policy="Balanced")
@@ -70,7 +70,16 @@ def test_round_trip(monkeypatch, example, version):
         example["plan"]["orders"][0].update(role="Helicopter", number=2)
     if version >= 11:
         example["cfg"].update(infrastructure=1, awareness=1, backup=3)
-    if version == 14:
+    if version == 15:
+        example["plan"]["crisis"] = dict(
+            event="Aftershock",
+            start=4,
+            area=1,
+            channels=2,
+            energy=6,
+            rule="Longest outage",
+        )
+    if version >= 14:
         example["cfg"]["dispatch"] = 2
     if version >= 13:
         example["plan"]["network"] = [
@@ -195,3 +204,47 @@ def test_crew_mappo_schema(monkeypatch):
     for dispatch in (0, 1, 3):
         study["cfg"]["dispatch"] = dispatch
         assert client.post(api, json=study).status_code == 422
+
+
+@pytest.fixture
+def cascade_plan():
+    return json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "examples" / "relay-v15.json"
+        ).read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("channels", True),
+        ("channels", 3),
+        ("energy", 0),
+        ("energy", 7),
+        ("rule", "unknown"),
+        ("area", 4),
+        ("start", 0),
+        ("start", 25),
+        ("event", "Unknown"),
+        ("added", 1),
+    ],
+)
+def test_reject_invalid_cascade(cascade_plan, field, value):
+    cascade_plan["plan"]["crisis"][field] = value
+    assert client.post(api, json=cascade_plan).status_code == 422
+
+
+def test_cascade_schema(monkeypatch, cascade_plan):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    assert client.post(api, json=cascade_plan).status_code == 503
+    cascade_plan["version"] = 11
+    assert client.post(api, json=cascade_plan).status_code == 422
+    cascade_plan["version"] = 15
+    cascade_plan["cfg"]["infrastructure"] = 0
+    assert client.post(api, json=cascade_plan).status_code == 422
+    cascade_plan["cfg"]["infrastructure"] = 1
+    cascade_plan["plan"]["crisis"] = None
+    assert client.post(api, json=cascade_plan).status_code == 422
+    del cascade_plan["plan"]["crisis"]
+    assert client.post(api, json=cascade_plan).status_code == 422
