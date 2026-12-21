@@ -30,7 +30,6 @@ import {
 } from "./command.ts";
 import { criteria, type Criterion } from "./analysis";
 import {
-  links,
   sites,
   turns,
   xOf,
@@ -41,6 +40,7 @@ import {
   type Settings,
 } from "./model";
 import { siteName } from "./planning";
+import { studyVersion } from "./planning";
 import { download } from "./report";
 import "./command.css";
 
@@ -124,7 +124,7 @@ function Watch({
               strokeDasharray="12 8"
               fill="none"
             />
-            {links.map(([a, b], i) => {
+            {f.grid.pairs.map(([a, b], i) => {
               const [x, y] = point(a),
                 [u, v] = point(b);
               return (
@@ -431,11 +431,11 @@ function Findings({
         (count > 1 ? " on average." : ".");
   function save() {
     download(
-      "Relay-v12-command.json",
+      "Relay-v13-command.json",
       "application/json",
       JSON.stringify(
         {
-          version: 11,
+          version: studyVersion(o.plan),
           cfg: request.cfg,
           policy: request.policy,
           turn: t,
@@ -537,7 +537,7 @@ function Findings({
           <button
             onClick={() =>
               download(
-                "Relay-v12-comparison.csv",
+                "Relay-v13-comparison.csv",
                 "text/csv",
                 audit(request, ranked, goal, t),
               )

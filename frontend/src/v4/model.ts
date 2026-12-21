@@ -128,9 +128,21 @@ export const links = nodes.flatMap((i) =>
     .filter((j) => !isBridge(i, j) || bridges.includes(i % 12))
     .map((j) => [i, j]),
 );
-export const adjacent = nodes.map((i) =>
-  links.flatMap(([a, b], k) => (i === a ? [[b, k]] : i === b ? [[a, k]] : [])),
-);
+// Append possible river crossings after the original 163 IDs. Run-local
+// indices are dense. Schedules and portable files always use catalog IDs.
+export const corridors = [
+  ...links,
+  ...nodes
+    .filter((n) => n >= 36 && n < 48 && !bridges.includes(n % 12))
+    .map((n) => [n, n + 12]),
+];
+const neighbors = (pairs: number[][]) =>
+  nodes.map((i) =>
+    pairs.flatMap(([a, b], k) =>
+      i === a ? [[b, k]] : i === b ? [[a, k]] : [],
+    ),
+  );
+export const adjacent = neighbors(links);
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 function random(seed: number) {
   let state = seed;
@@ -228,10 +240,11 @@ export function field(c: Settings, t: number) {
     };
   });
 }
-export const lengths = links.map(([a, b]) =>
+const allLengths = corridors.map(([a, b]) =>
   Math.hypot(xOf(a) - xOf(b), zOf(a) - zOf(b)),
 );
-export const roadType = links.map(([a, b]) =>
+export const lengths = allLengths.slice(0, links.length);
+export const roadType = corridors.map(([a, b]) =>
   isBridge(a, b)
     ? "Bridge"
     : (
@@ -242,7 +255,40 @@ export const roadType = links.map(([a, b]) =>
       ? "Avenue"
       : "Local",
 );
+export const stockCapacity = (edge: number) =>
+  edge >= links.length
+    ? 0
+    : roadType[edge] === "Bridge"
+      ? 13
+      : roadType[edge] === "Avenue"
+        ? 24
+        : 15;
+export type RoadEdit = { edge: number; capacity: number };
+const baseGrid = {
+  ids: links.map((_, i) => i),
+  pairs: links,
+  lengths,
+  adjacent,
+  spans,
+};
+export function roadGrid(edits: RoadEdit[] = []) {
+  const extra = edits
+    .filter((e) => e.edge >= links.length && e.capacity > 0)
+    .map((e) => e.edge)
+    .sort((a, b) => a - b);
+  if (!extra.length) return baseGrid;
+  const added = extra.map((i) => corridors[i]),
+    pairs = links.concat(added);
+  return {
+    ids: baseGrid.ids.concat(extra),
+    pairs,
+    lengths: lengths.concat(extra.map((i) => allLengths[i])),
+    adjacent: neighbors(pairs),
+    spans: spans.concat(added.map((p) => p[0])),
+  };
+}
 type Road = {
+  id: number;
   limit: number;
   cost: number;
   flow: number;
@@ -253,7 +299,13 @@ type Road = {
   traffic: number;
   hazardCost: number;
 };
-export function route(target: number, roads: Road[]) {
+export function route(
+  target: number,
+  roads: Road[],
+  graph = roads.length === links.length
+    ? adjacent
+    : neighbors(roads.map((r) => corridors[r.id])),
+) {
   const distance = nodes.map(() => Infinity),
     hop = nodes.map(() => -1);
   distance[target] = 0;
@@ -262,7 +314,7 @@ export function route(target: number, roads: Road[]) {
     let n = -1;
     for (const i of open) if (n < 0 || distance[i] < distance[n]) n = i;
     open.delete(n);
-    for (const [i, k] of adjacent[n]) {
+    for (const [i, k] of graph[n]) {
       const edge = roads[k],
         candidate = distance[n] + edge.cost;
       if (edge.limit && candidate < distance[i]) {
@@ -275,8 +327,8 @@ export function route(target: number, roads: Road[]) {
   return { distance, hop };
 }
 // Reserve service lanes for vehicles. A closure cuts off all modes.
-const other = (k: number, n: number) =>
-  links[k][0] === n ? links[k][1] : links[k][0];
+const other = (pair: number[], n: number) =>
+  pair[0] === n ? pair[1] : pair[0];
 export const parks = [1, 17, 29, 45, 59, 75];
 const blocks = Array.from({ length: 77 }, (_, b) => {
   const a = Math.floor(b / 11) * 12 + (b % 11);
@@ -300,6 +352,7 @@ export type Order = {
   until: number;
 };
 export type Plan = {
+  network?: RoadEdit[];
   orders?: Order[];
   closures: Closure[];
   team: number;
@@ -308,8 +361,13 @@ export type Plan = {
 export const emptyPlan: Plan = { closures: [], team: -1, from: 0 };
 export const extraIntake = 12;
 export const signals = [14, 17, 21, 38, 41, 45, 50, 53, 57, 74, 77, 81];
-function firstStep(a: number, b: number, roads: Road[]) {
-  return aStar(adjacent, roads, a, b, (i) =>
+function firstStep(
+  a: number,
+  b: number,
+  roads: Road[],
+  graph: typeof adjacent,
+) {
+  return aStar(graph, roads, a, b, (i) =>
     Math.hypot(xOf(i) - xOf(b), zOf(i) - zOf(b)),
   ).hop;
 }
@@ -325,6 +383,7 @@ function cityTraffic(c: Settings) {
 }
 function trafficStep(
   cars: ReturnType<typeof cityTraffic>,
+  grid: typeof baseGrid,
   roads: Road[],
   lights: number[],
   city: number,
@@ -332,7 +391,7 @@ function trafficStep(
 ) {
   const moved = new Set<number>(),
     destinations = new Set<number>();
-  const access = sites.map((n) => route(n, roads));
+  const access = sites.map((n) => route(n, roads, grid.adjacent));
   const queues = nodes.map(() => 0);
   for (const car of cars) queues[car.node]++;
   const order = city
@@ -356,7 +415,7 @@ function trafficStep(
       wait: car.wait,
     };
     if (k < 0 || t === turns) return v;
-    const next = other(k, node),
+    const next = other(grid.pairs[k], node),
       light = lights[node],
       horizontal = Math.abs(next - node) === 1;
     if (light === 3 || lights[next] === 3) {
@@ -399,12 +458,16 @@ export function simulate(
   plan: Plan = emptyPlan,
   learn?: Rollout,
 ) {
+  const grid = roadGrid(plan.network);
+  const { pairs: links, lengths, adjacent, spans } = grid;
+  const overrides = new Map(plan.network?.map((e) => [e.edge, e.capacity]));
   const people = population(c),
     used = sites.map(() => 0);
   const cars = cityTraffic(c),
     routing = sites.map((n) => incremental(adjacent, n));
   const advance = c.city ? weatherModel(c) : null;
-  const network = c.city && c.infrastructure ? infrastructure(c.backup) : null;
+  const network =
+    c.city && c.infrastructure ? infrastructure(c.backup, spans) : null;
   const disconnected = nodes.map(() => 0);
   let rescued = 0;
   let busSafe = 0,
@@ -557,13 +620,15 @@ export function simulate(
     const roads: Road[] = links.map(([a, b], k) => {
       const peak = Math.max(risk[a], risk[b]),
         ahead = Math.max(prediction[a], prediction[b]);
-      const base =
-        roadType[k] === "Bridge" ? 13 : roadType[k] === "Avenue" ? 24 : 15;
+      const id = grid.ids[k],
+        nominal = overrides.get(id) ?? stockCapacity(id);
+      const base = Math.max(1, nominal);
       const structure =
         services && isBridge(a, b)
           ? services.bridges[spans.indexOf(a)]
           : undefined;
       const reason =
+        (nominal === 0 ? "Network closure" : "") ||
         (structure?.capacity === 0 ? "Bridge damage" : "") ||
         restriction(c.city, a, b) ||
         (debris.has(k)
@@ -572,10 +637,11 @@ export function simulate(
             ? "Hazard"
             : isBridge(a, b) && a % 12 === c.bridge
               ? "Bridge shut"
-              : blocked.has(k)
+              : blocked.has(id)
                 ? "Scheduled"
                 : "");
       return {
+        id,
         traffic: 0,
         hazardCost:
           policy === "Distance"
@@ -602,7 +668,7 @@ export function simulate(
               4 * (policy === "Forecast" ? ahead : peak),
       };
     });
-    const traffic = trafficStep(cars, roads, lights, c.city, t);
+    const traffic = trafficStep(cars, grid, roads, lights, c.city, t);
     if (policy === "Adaptive" || balanced)
       for (const [k, r] of roads.entries()) {
         const [a, b] = links[k];
@@ -645,7 +711,9 @@ export function simulate(
     const pending = sites.map(() => 0);
 
     const routes = sites.map((i, j) =>
-      policy === "Adaptive" || balanced ? routing[j](roads) : route(i, roads),
+      policy === "Adaptive" || balanced
+        ? routing[j](roads)
+        : route(i, roads, adjacent),
     );
     const outside = people.filter((p) => p.arrived < 0);
     const positions = people.map((p) => (p.arrived < 0 ? p.node : -1));
@@ -667,6 +735,7 @@ export function simulate(
     for (const n of nodes)
       disconnected[n] = stranded[n] ? disconnected[n] + 1 : 0;
     const frame = {
+      grid,
       services,
       rescued,
       stranded,
@@ -805,9 +874,9 @@ export function simulate(
       const move = (target: number) => {
         const k =
           policy === "Adaptive" || balanced
-            ? firstStep(n, target, roads)
-            : route(target, roads).hop[n];
-        if (k >= 0) unit.node = car.to = other(k, n);
+            ? firstStep(n, target, roads, adjacent)
+            : route(target, roads, adjacent).hop[n];
+        if (k >= 0) unit.node = car.to = other(links[k], n);
       };
       const order = plan.orders?.find(
         (x) =>
@@ -900,7 +969,7 @@ export function simulate(
       }
       if (unit.role === "Engine") {
         if (c.hazard !== "Wildfire" && !fires.length) continue;
-        const dist = route(n, roads).distance;
+        const dist = route(n, roads, adjacent).distance;
         // Work from an accessible staging junction, including beside a closed road.
         let best = -Infinity,
           stage = -1;
@@ -950,7 +1019,7 @@ export function simulate(
         if (!destinations.length) continue;
         if (!eligible(n).length) {
           if (order) continue;
-          const dist = route(n, roads).distance;
+          const dist = route(n, roads, adjacent).distance;
           let best = -Infinity;
           const candidates = nodes.filter(
             (j) =>
@@ -1051,7 +1120,7 @@ export function simulate(
       car.target = sites[dest];
       car.status = "To site " + "ABCD"[dest];
       const k = routes[dest].hop[n];
-      if (k >= 0) unit.node = car.to = other(k, n);
+      if (k >= 0) unit.node = car.to = other(links[k], n);
       const reserved = Math.min(free[dest], car.passengers.length);
       free[dest] -= reserved;
       for (const id of car.passengers) people[id].node = car.to;
@@ -1157,7 +1226,7 @@ export function simulate(
       .filter((j) => j.excess > 0)
       .sort((a, b) => b.excess - a.excess);
     const available = new Set(fleet.keys());
-    const dispatch = fleet.map((n) => route(n, roads));
+    const dispatch = fleet.map((n) => route(n, roads, adjacent));
     // The optional learned policy shares a Q table across crews.
     // Each crew sees only remaining jobs after earlier crews have claimed.
     const picks = new Map<number, number>();
@@ -1246,7 +1315,7 @@ export function simulate(
       frame.moving += size;
       for (const p of group) {
         if (k >= 0) {
-          p.node = other(k, p.node);
+          p.node = other(links[k], p.node);
           p.next = t + rest;
           p.wait = 0;
         }

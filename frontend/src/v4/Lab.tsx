@@ -1,6 +1,7 @@
 import { useRef, useMemo, useState, useEffect, type ReactNode } from "react";
 import {
   Activity,
+  Waypoints,
   Camera,
   RadioTower,
   Sunset,
@@ -47,6 +48,7 @@ import {
   policies,
   turns,
   emptyPlan,
+  links,
   type Plan,
   type Settings,
 } from "./model";
@@ -77,9 +79,11 @@ import "./decisions.css";
 import { cities } from "./cities.ts";
 import "./cities.css";
 import "./scenes.css";
+import { NetworkEditor } from "./NetworkEditor";
+import "./network.css";
 import { places, condition, strideFor } from "./motion.ts";
 
-const pages = ["Simulation", "Experiments", "Saved runs", "Command"];
+const pages = ["Simulation", "Experiments", "Saved runs", "Command", "Network"];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
 const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
 function Modal({
@@ -245,6 +249,11 @@ export default function Lab() {
   }
   function update(next: Plan) {
     play(false);
+    if (
+      !run.frames[0].grid.ids.includes(edge) ||
+      (edge >= links.length && !next.network?.some((e) => e.edge === edge))
+    )
+      road(0);
     assign(next);
   }
   function pickRoad(k: number) {
@@ -396,7 +405,13 @@ export default function Lab() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [modal, page, menu, wide, t, playing, camera]);
-  const navIcons = [Activity, ChartNoAxesCombined, Archive, RadioTower];
+  const navIcons = [
+    Activity,
+    ChartNoAxesCombined,
+    Archive,
+    RadioTower,
+    Waypoints,
+  ];
   const hazardIcon = {
     Compound: <Zap />,
     Flood: <Waves />,
@@ -434,7 +449,10 @@ export default function Lab() {
     );
   }
   const assigned =
-    plan.team >= 0 || plan.closures.length > 0 || !!plan.orders?.length;
+    plan.team >= 0 ||
+    plan.closures.length > 0 ||
+    !!plan.orders?.length ||
+    !!plan.network?.length;
   return (
     <main className="lab relay7">
       <header>
@@ -442,10 +460,10 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V12</em>
+          Relay <em>V13</em>
         </div>
         <nav className="nav7">
-          {[0, 3, 1, 2].map((i) => {
+          {[0, 4, 3, 1, 2].map((i) => {
             const p = pages[i];
             const Icon = navIcons[i];
             return (
@@ -519,6 +537,7 @@ export default function Lab() {
                   "Routing experiments",
                   "Saved runs",
                   "Emergency command center",
+                  "Street network studio",
                 ][page]
               }
             </h1>
@@ -572,6 +591,25 @@ export default function Lab() {
             </button>
           </div>
         </div>
+        {page === 4 && (
+          <NetworkEditor
+            key={JSON.stringify([
+              cfg,
+              policy,
+              plan.closures,
+              plan.orders,
+              plan.team,
+              plan.from,
+            ])}
+            {...{ cfg, plan, run, policy, t, seek, update }}
+            inspect={(n) => {
+              change(1);
+              go(0);
+              pickRoad(n);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {page === 3 && (
           <Command
             key={JSON.stringify([cfg, policy, plan])}
@@ -721,7 +759,7 @@ export default function Lab() {
                 </div>
                 <div className="stage">
                   <Waterfront
-                    key={cfg.city}
+                    key={cfg.city + "-" + f.grid.spans.join("-")}
                     {...{
                       mode,
                       plan,
@@ -944,7 +982,8 @@ export default function Lab() {
                       {tab === 1
                         ? street(edge) +
                           " · " +
-                          (f.roads[edge].reason || "Open") +
+                          (f.roads.find((r) => r.id === edge)?.reason ||
+                            "Open") +
                           " · " +
                           plan.closures.filter((x) => active(x, t)).length +
                           " scheduled now"
@@ -1280,7 +1319,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 12.0</span>
+          emergency guidance.<span>Relay 13.0</span>
         </footer>
       </div>
       {modal && (
@@ -1393,8 +1432,8 @@ export default function Lab() {
           ) : (
             <>
               <p>
-                V12 saves plans in V11 format. Import V6–V9 or V11 files,
-                including V10 runs saved as V9.
+                Custom road networks use V13 files. Standard plans keep the V11
+                format. Import V6–V9, V11 or V13 files.
               </p>
               <div className="exportList7">
                 <StudyFile {...{ cfg, plan, policy, t, load }} />

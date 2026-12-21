@@ -1,5 +1,5 @@
 import { optionsAt } from "./decision";
-import { links, type Run, type Plan } from "./model";
+import { links, corridors, type Run, type Plan } from "./model";
 import { active, type District, residentPath, districtOf } from "./planning";
 export type ViewMode = "City" | "Plan" | "Districts" | "Decision";
 export type MapState = {
@@ -14,10 +14,10 @@ export type MapState = {
   pickArea: (area: number) => void;
 };
 type Point = [number, number];
-export function nearestEdge(pts: Point[], x: number, y: number) {
+export function nearestEdge(pts: Point[], x: number, y: number, pairs = links) {
   let best = Infinity,
     selected = -1;
-  links.forEach(([a, b], i) => {
+  pairs.forEach(([a, b], i) => {
     const [ax, ay] = pts[a],
       dx = pts[b][0] - ax,
       dy = pts[b][1] - ay;
@@ -76,19 +76,19 @@ export function drawOverlay(
       '"/>';
   }
   if (mode === "Plan") {
-    // In editing mode all 163 clickable edges remain visible over the buildings.
-    links.forEach((pair, k) =>
+    // In editing mode all active segments remain visible over the buildings.
+    f.grid.pairs.forEach((pair, k) =>
       line(pair, f.roads[k].limit ? "#cdf9ff90" : "#fe856c", 1.6),
     );
     for (const x of plan.closures) {
       if (x.until <= t) continue;
-      line(links[x.edge], "#182534", 7);
-      line(links[x.edge], active(x, t) ? "#ff6848" : "#eeb2ff", 4, "5 4");
+      line(corridors[x.edge], "#182534", 7);
+      line(corridors[x.edge], active(x, t) ? "#ff6848" : "#eeb2ff", 4, "5 4");
     }
     if (edge >= 0) {
-      line(links[edge], "#15202d", 10);
-      line(links[edge], "#ffda64", 5);
-      links[edge].forEach((n) => pin(n, 5, "#e7980a"));
+      line(corridors[edge], "#15202d", 10);
+      line(corridors[edge], "#ffda64", 5);
+      corridors[edge].forEach((n) => pin(n, 5, "#e7980a"));
     }
   }
   if (mode === "Decision" && resident >= 0) {
@@ -170,8 +170,8 @@ export function drawOverlay(
       ),
     pick: (x: number, y: number) => {
       if (mode === "Plan") {
-        const k = nearestEdge(pts, x, y);
-        if (k >= 0) state.pickRoad(k);
+        const k = nearestEdge(pts, x, y, f.grid.pairs);
+        if (k >= 0) state.pickRoad(f.grid.ids[k]);
       } else if (mode === "Districts" || mode === "Decision") {
         const dist = (p: Point) => Math.hypot(p[0] - x, p[1] - y);
         const node = pts.reduce(

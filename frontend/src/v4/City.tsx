@@ -2,7 +2,7 @@ import { center, drive, pedestrian, strideFor, type Place } from "./motion";
 import { landmark, wooded } from "./cities.ts";
 import { useEffect, useRef } from "react";
 import { drawOverlay, type MapState } from "./mapLayers";
-import { links, sites, nodes, parks, type Run } from "./model";
+import { sites, nodes, parks, type Run } from "./model";
 
 type V = [number, number, number];
 const base = (n: number): V => [n % 12, Math.floor(n / 12), 0];
@@ -166,13 +166,13 @@ function draw(
       night > 0.48 && i % 5 === 0 ? "#ffb876a9" : "#75e6f687",
     );
   }
-  for (const i of [2, 5, 9]) {
+  for (const i of f.grid.spans.map((n) => n % 12)) {
     path(face(i - 0.135, 3.12, 0.27, 0.77, 0.014), "#192e3c");
     for (const d of [-1, 1])
       path(face(i + d * 0.118, 3.12, 0.02, 0.77, 0.018), "#f0d5a6");
   }
   ctx.lineCap = "round";
-  links.forEach(([u, v], k) => {
+  f.grid.pairs.forEach(([u, v], k) => {
     const r = f.roads[k];
     const pts = [base(u), base(v)];
     path(pts, "", "#47627a", scale * 0.216);

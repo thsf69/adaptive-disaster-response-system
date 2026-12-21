@@ -1,4 +1,4 @@
-"""Portable V7–V9 and V11 replay inputs. Use only on a private development server."""
+"""Portable V7–V9, V11 and V13 replay inputs. Use only on a private development server."""
 
 import os
 from typing import Literal
@@ -51,7 +51,7 @@ class Interval(Strict):
 
 
 class Closure(Interval):
-    edge: int = Field(ge=0, le=162)
+    edge: int = Field(ge=0, le=171)
 
 
 class Order(Interval):
@@ -60,7 +60,32 @@ class Order(Interval):
     node: int = Field(ge=0, le=95)
 
 
+class RoadEdit(Strict):
+    edge: int = Field(ge=0, le=171)
+    capacity: int = Field(ge=0, le=48)
+
+
+def stock_capacities():
+    # Catalog order is shared with frontend/src/v4/model.ts.
+    result = []
+    for node in range(96):
+        row, col = divmod(node, 12)
+        if col < 11:
+            result.append(24 if row in (1, 3, 4, 6) else 15)
+        avenue = col in (2, 5, 9)
+        if row == 3:
+            if avenue:
+                result.append(13)
+        elif row < 7:
+            result.append(24 if avenue else 15)
+    return result + [0] * 9
+
+
+CAPACITIES = stock_capacities()
+
+
 class Plan(Strict):
+    network: list[RoadEdit] = Field(default_factory=list, max_length=172)
     from_: int = Field(alias="from", ge=0, le=29)
     team: int = Field(ge=-1, le=3)
     closures: list[Closure] = Field(max_length=24)
@@ -68,7 +93,7 @@ class Plan(Strict):
 
 
 class Study(Strict):
-    version: Literal[7, 8, 9, 11]
+    version: Literal[7, 8, 9, 11, 13]
     turn: int = Field(ge=0, le=30)
     policy: Literal["Forecast", "Reactive", "Distance", "Adaptive", "Balanced"]
     cfg: Config
@@ -97,7 +122,7 @@ class Study(Strict):
         ):
             raise ValueError("Use V9 for city simulation")
         services = {"infrastructure", "backup", "awareness"}
-        if self.version == 11 and not services.issubset(self.cfg.model_fields_set):
+        if self.version >= 11 and not services.issubset(self.cfg.model_fields_set):
             raise ValueError("Missing infrastructure or departure settings")
         if self.version < 11 and (self.cfg.infrastructure or self.cfg.awareness):
             raise ValueError("Use V11 for linked services and adaptive departures")
@@ -111,6 +136,21 @@ class Study(Strict):
             "Engine": self.cfg.engines,
             "Bus": self.cfg.buses,
         }
+        if self.version == 13 and not self.plan.network:
+            raise ValueError("Missing network edits")
+        if self.version < 13 and "network" in self.plan.model_fields_set:
+            raise ValueError("Use V13 for custom streets")
+        edits = set()
+        for road in self.plan.network:
+            if (
+                road.edge in edits
+                or 0 < road.capacity < 6
+                or road.capacity == CAPACITIES[road.edge]
+            ):
+                raise ValueError("Duplicate or invalid road change")
+            edits.add(road.edge)
+        if any(c.edge >= 163 and c.edge not in edits for c in self.plan.closures):
+            raise ValueError("Build the bridge before scheduling a closure")
         intervals = {}
         for item in [*self.plan.orders, *self.plan.closures]:
             if isinstance(item, Order):

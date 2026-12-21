@@ -4,6 +4,32 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
+## Relay V13 · Street network studio
+
+Open **Network** in the default Port Meridian replay. Select **Compare 9 crossings** under the map and rank by **Exposure**. Choose **Build** beside J45–J57, or use the preselected road in the editor and choose **Build bridge**. Move the turn slider, check **Flow** and **Risk**, then open **Road plan** to schedule a temporary closure. [relay-v13.json](examples/relay-v13.json) restores the 24-slot J45–J57 crossing through **Export → Load plan**.
+
+### What does another crossing change?
+
+In Port Meridian with 1,200 residents, Compound hazards, Balanced routing and seed 42, each trial adds a single 24-slot bridge to the original network. The scenarios have identical starting populations and no other plan changes. Exposure and waiting are totals in person-turns. The final column counts passages on foot across the added bridge, including repeat trips.
+
+| Network | Sheltered at T30 | Exposure | Queue turns | Walking crossings |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 1,102 | 655 | 2,562 | — |
+| J37–J49 | 1,112 | 775 | 2,486 | 2 |
+| J45–J57 | 1,103 | 610 | 2,526 | 7 |
+
+J37–J49 sheltered the most people and increased exposure by 120 person-turns. J45–J57 produced the lowest exposure and reduced waiting by 36 person-turns. Vehicle movements, route selection and responder access also change when a bridge opens. Results describe this synthetic replay only.
+
+### Designing and comparing networks
+
+- **Streets** shows the 163 original road segments, including three bridges, and nine additional crossing sites. Choose a segment on the map or in the road list. Zoom centers on the selection. Blue plus signs show possible crossings. A–D mark shelter locations.
+- **Road editor** accepts 6–48 nominal slots per turn. Close or restore an existing road, build or remove a bridge, and undo or redo edits during the editor session. Each change starts at T00 and regenerates the entire replay. For temporary restrictions, use **Open in Road plan**. Delete timed closures on an added bridge before removing that bridge. Ridge and rail restrictions still apply.
+- **Flow** shows the fraction of available walking slots used at the selected turn. **Risk** shows the greater of the two endpoint risk values. The bar chart shows walking crossings per turn. Connectivity counts junctions with a traversable street path to a site below the hazard threshold without a scheduled halt. Bed availability, queues and access to rescue vehicles are separate.
+- **Impact at T30** compares the edited network against the original streets while holding the response plan fixed. Closures on unbuilt spans are omitted from the original. **Bridge comparison** tests every remaining crossing individually against the current design, including existing edits, with the same policy and seed. Rank by admissions, exposure or waiting. These trials do not estimate construction costs or search combinations of bridges.
+- Added spans participate in all five routing policies, traffic, dispatch, route explanations, lifeline damage and both map renderers. With linked infrastructure enabled they share the central bridge's illustrative scour coefficient. A closure removes both directions. Capacity changes still pass through the existing weather, hazard, traffic, opposing flow and crew rules. Command comparisons retain the selected network.
+- **GeoJSON** exports a synthetic FeatureCollection with all 172 two-point LineStrings. Change only `properties.capacity` and keep identifiers, endpoints, geometry and city metadata intact. Zero closes a base road or leaves a candidate unbuilt. **Import** accepts complete Relay grids for the selected city up to 256 KiB. Coordinates place the fictional grid near zero for interchange. Arbitrary geographic data and real city imports are unsupported.
+- **Export → Save plan** preserves the full scenario. V13 files add `plan.network`, a list of unique `{edge, capacity}` changes. Base IDs are 0–162 and new crossings use 163–171 from west to east. Applying edits in a different order leaves these IDs unchanged. The simulator builds a dense graph for each replay and maps every scheduled closure to its stable ID. Plans with original streets continue to use the V11 format.
+
 ## Relay V12 · Emergency command center
 
 Open **Command** at T04 in the default Port Meridian scenario. Choose **Compare 25 plans**. Select a row to inspect the action schedule and the change in shelter admissions over time. Switch **Objective** to **Fewest queue turns** to rerank the same trials. Use **Apply to simulation** to replay the selected changes, then **Undo plan** to restore your previous plan. [relay-v12.json](examples/relay-v12.json) opens the queue example directly through **Export**.
@@ -18,7 +44,7 @@ These results use the Compound scenario, Balanced routing, 1,200 residents, seed
 | Most sheltered · staff Site C | 1,108 | 644 | 2,462 | 242 |
 | Fewest queue turns · staff Site D and send Ambulance 1 to J13 | 1,103 | 651 | 2,374 | 235 |
 
-Choose **5 seeds** to run the same 25 plans on seeds 42–46. The Site D combination cut waiting in all five runs, from 2,313.4 to 2,149.6 person-turns on average. Mean admissions fell from 1,103 to 1,100.8. Site C staffing improved admissions in three of five runs, averaging 1,103.4. The chart and table show means when multiple seeds are selected. **Trial CSV** includes one row per plan and seed. **Save selected plan** stores a replay for the original seed using the V11 JSON format.
+Choose **5 seeds** to run the same 25 plans on seeds 42–46. The Site D combination cut waiting in all five runs, from 2,313.4 to 2,149.6 person-turns on average. Mean admissions fell from 1,103 to 1,100.8. Site C staffing improved admissions in three of five runs, averaging 1,103.4. The chart and table show means when multiple seeds are selected. **Trial CSV** includes one row per plan and seed. **Save selected plan** stores a replay for the original seed including any custom roads.
 
 ### How the planner works
 
@@ -72,7 +98,7 @@ For the earlier air rescue example, select **Settings → V10 city → Done** wi
 
 ### Pick a city
 
-Use the city selector above **Evacuation studio**. The three synthetic cities share a 96-junction coordinate grid, 163 indexed segments, three bridges and four shelter locations. Keeping identifiers stable allows the same street edits in different scenarios. A blocked hillside or freight segment is permanently unavailable in that city. Terrain affects the model while ground geometry uses a common flat street grid. No geographic data is required.
+Use the city selector above **Evacuation studio**. The three synthetic cities share a 96-junction coordinate grid, 163 original segments, three original bridges and four shelter locations. Keeping identifiers stable allows the same street edits in different scenarios. A blocked hillside or freight segment is permanently unavailable in that city. Terrain affects the model while ground geometry uses a common flat street grid. No geographic data is required.
 
 | City | What changes | Sheltered by T30 | Peak cut off | Admitted by air |
 | --- | --- | ---: | ---: | ---: |
@@ -202,9 +228,9 @@ The placement tool directly simulates all five choices. Select **Most sheltered*
 - Pick any street on the map or use the road list. The selected turn is the start. Close it for 1, 3, 5 or 10 turns or until the simulation ends. A scheduled closure blocks pedestrians and all responder travel in both directions. Existing hazards, bridge closures or debris can keep it closed after expiry. Use the schedule to revisit or remove an edit. Changes recompute the complete replay deterministically.
 - The interface displays inclusive turn ranges. Internally each interval includes `from` and excludes `until`. Movement takes place at turns 0–29. A maximum of 24 scheduled closures is supported. Overlapping intervals on a single road are rejected. Adjacent intervals are allowed.
 - **Districts** groups residents by their starting junction in six groups of four columns by four rows. Counts stay with the home district throughout travel. Risk is measured at current locations. Click a district for the highest-risk resident still outside, if any. Pick a resident by ID or click a step to jump to that turn. The route is a trace of simulated movements through admission or turn 30. The dashed section shows subsequent steps in this replay and is never used by the controller.
-- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V11 accepts V6 through V9 and V11 files up to 64 KiB. V10 saved plans in V9 format. Imported legacy plans keep linked services and adaptive readiness disabled. V6–V8 plans use Meridian Classic with aircraft disabled. The studio reads the most recent available V9, V8 or V7 browser archive until the first save in V11 format, keeping older copies intact. **Load plan** validates those fields and regenerates the replay locally. It ignores extra fields and retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
+- **Save plan** downloads versioned JSON containing the scenario, selected turn, routing policy, closure intervals, fleet orders and intake team. A plan supports up to 24 orders per study, with conflicts checked separately for each vehicle. V13 accepts V6 through V9, V11 and V13 files up to 64 KiB. V10 saved plans in V9 format. Imported legacy plans keep linked services and adaptive readiness disabled. V6–V8 plans use Meridian Classic with aircraft disabled. The studio reads the most recent available V9, V8 or V7 browser archive until the first save in V11 format, keeping older copies intact. **Load plan** validates those fields and regenerates the replay locally. It retains the current scenario on invalid input. Camera settings and placement results are excluded. The printable study report includes the baseline, scheduled interventions and final outcomes by home district.
 - Browser storage holds up to 25 snapshots for the current origin. Restore recomputes all frames with the installed simulator. Local storage availability for a standalone file varies by browser. Use JSON for long-term storage.
-- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 through V9 and V11 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
+- A FastAPI server with `DATABASE_URL` also offers **Save to database**. `POST /api/studies` validates V7 through V9, V11 and V13 inputs and writes to `relay_studies`. `GET /api/studies` returns the 25 most recent inputs. The private static demo and standalone file store no data on this server. The local API has no user authentication. Keep it on a trusted machine.
 
 ### Model assumptions
 
@@ -254,7 +280,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V12
+### Build and test V13
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -266,25 +292,26 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v12.html
+python standalone.py Relay-v13.html
 ```
 
-The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the four PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
+The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
 
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python check_network.py
 python check_command.py
 python check_v4.py
 python check_planner.py
 python check_dashboard.py
 ```
 
-These check command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
+These check network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V12 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V13 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -342,6 +369,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v12.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v13.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

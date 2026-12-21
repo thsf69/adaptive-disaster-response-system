@@ -1,0 +1,479 @@
+.lab .net13 {
+  color: #d9e6ef;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.lab .net13 h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.35;
+}
+.net13 h2 svg.lucide {
+  color: #7fe5d2;
+  width: 19px;
+  height: 19px;
+}
+.lab .net13 p {
+  color: #abc0d1;
+  font-size: 0.91rem;
+  line-height: 1.52;
+  margin: 10px 0 0;
+}
+.lab .net13 button,
+.lab .net13 select {
+  font-size: 0.875rem;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+.lab .net13 select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath stroke='%23b9d6de' fill='none' stroke-width='1.6' d='m4 6 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-size: 16px;
+  background-repeat: no-repeat;
+  padding-right: 34px;
+}
+.atlasBar,
+.atlasCount,
+.atlasFiles,
+.atlasHead,
+.atlasLayers,
+.atlasTime,
+.atlasLegend,
+.atlasLegend span,
+.atlasCommit,
+.atlasRange,
+.atlasRead,
+.atlasChips,
+.bridgeIntro,
+.bridgeIntro label,
+.atlasWarning {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.atlasBar,
+.atlasHead,
+.atlasRange,
+.atlasRead,
+.bridgeIntro {
+  justify-content: space-between;
+}
+.atlasBar {
+  gap: 14px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.atlasBar button svg {
+  flex: none;
+}
+.atlasCount {
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  font-size: 0.91rem;
+  color: #abc0d1;
+}
+.atlasCount b {
+  color: #edf8ff;
+  font-size: 1.05rem;
+  margin-right: 3px;
+}
+.atlasGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(365px, 30%, 445px);
+  align-items: start;
+  gap: 16px;
+}
+.lab .atlasCanvas {
+  padding: 0;
+  overflow: hidden;
+  scroll-margin-top: 12px;
+}
+.atlasCanvas .atlasHead {
+  padding: 12px 17px;
+}
+.atlasLayers {
+  padding: 3px;
+  background: #0b131b;
+  border-radius: 10px;
+  gap: 1px;
+}
+.lab .atlasLayers button {
+  border: 0;
+  background: none;
+  min-height: 31px;
+  color: #aac1d3;
+  padding: 6px 13px;
+}
+.lab .atlasLayers button[aria-pressed="true"] {
+  background: #24413f;
+  color: #9ef6de;
+}
+.atlasSheet {
+  position: relative;
+  background: #101f2a;
+  border-block: 1px solid #253743;
+}
+.lab .atlasMap {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 65vh;
+}
+.atlasEdge {
+  cursor: pointer;
+}
+.atlasTools {
+  position: absolute;
+  right: 6px;
+  bottom: 15%;
+  display: grid;
+  gap: 4px;
+}
+.lab .atlasTools button {
+  padding: 0;
+  width: 31px;
+  min-height: 31px;
+  background: #101e2bee;
+  border-color: #446074;
+}
+.atlasLegend,
+.atlasTime {
+  font-size: 0.875rem;
+  color: #baccd8;
+  padding: 14px 18px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.atlasLegend i {
+  width: 14px;
+  height: 4px;
+  border-radius: 3px;
+}
+.atlasLegend span {
+  gap: 6px;
+}
+.atlasLegend .atlasHint {
+  margin-left: auto;
+  color: #9cb5c6;
+}
+.atlasTime {
+  border-top: 1px solid var(--line);
+  flex-wrap: nowrap;
+}
+.atlasTime b,
+.atlasRange b,
+.net13 .pos {
+  color: #73edce;
+}
+.net13 .neg {
+  color: #ffa099;
+}
+.lab .net13 input[type="range"] {
+  display: block;
+  accent-color: var(--bright);
+  min-width: 0;
+  width: 100%;
+  height: 20px;
+  cursor: pointer;
+  margin: 0;
+}
+.atlasWarning {
+  border-top: 1px solid var(--line);
+  padding: 11px 18px;
+  background: #2a2420;
+  color: #ffcd99;
+  font-size: 0.875rem;
+}
+.atlasWarning svg {
+  flex: none;
+}
+.atlasAside {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.lab .atlasAside section {
+  padding: 17px 18px;
+}
+.atlasTag {
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: #acd8fc;
+  background: #183143;
+  padding: 4px 9px;
+}
+.atlasEdit select {
+  width: 100%;
+  margin-top: 16px;
+}
+.atlasRange,
+.atlasRead {
+  font-size: 0.9rem;
+  color: #bfd1df;
+  margin: 15px 0 6px;
+}
+.lab .atlasEdit p,
+.lab .atlasResult p {
+  font-size: 0.875rem;
+}
+.atlasCommit {
+  margin-top: 14px;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.lab .atlasCommit button {
+  flex: auto;
+  padding-inline: 10px;
+}
+.lab .net13 .mint7 {
+  background: #73e7ce;
+  border-color: #73e7ce;
+  color: #062d27;
+  font-weight: 650;
+}
+.lab .net13 .mint7:enabled:hover {
+  background: #a2f6df;
+  color: #022820;
+}
+.atlasRead {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.atlasEdit [role="status"] {
+  font-size: 0.875rem;
+  margin-top: 12px;
+}
+.atlasPlot {
+  height: 50px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  margin: 8px 0 13px;
+}
+.atlasPlot i {
+  background: #52ccba;
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+}
+.lab .atlasInspect {
+  width: 100%;
+}
+.atlasKpis {
+  margin: 16px 0 10px;
+  display: grid;
+  grid-template-columns: 1.32fr repeat(3, 1fr);
+  font-size: 0.875rem;
+  text-align: right;
+  row-gap: 9px;
+}
+.atlasKpis > span {
+  color: #aec2d4;
+  font-size: 0.82rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.atlasKpis > div {
+  display: contents;
+}
+.atlasKpis span:first-child {
+  text-align: left;
+}
+.atlasHistory,
+.bridgeStudy {
+  margin-top: 16px;
+}
+.atlasChips {
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+.bridgeIntro p {
+  max-width: 75ch;
+}
+.bridgeIntro label {
+  font-size: 0.875rem;
+}
+.atlasTable {
+  overflow: auto;
+  margin-top: 17px;
+}
+.lab .atlasTable table {
+  width: 100%;
+  font-size: 0.9rem;
+  text-align: right;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.lab .atlasTable :is(th, td) {
+  text-align: right;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+.lab .atlasTable :is(th, td):first-child {
+  text-align: left;
+}
+.lab .atlasTable small {
+  margin-left: 6px;
+  display: inline-block;
+  min-width: 40px;
+  color: inherit;
+  font-size: 0.85rem;
+}
+.atlasTable small.pos {
+  color: #73edce !important;
+}
+.atlasTable small.neg {
+  color: #ffa099 !important;
+}
+.lab .atlasTable th {
+  font-weight: 550;
+  color: #b3c8d8;
+}
+.lab .atlasTable tr:hover {
+  background: #192831;
+}
+.lab .atlasTable tr td:first-child button {
+  background: transparent;
+  border-color: transparent;
+  padding: 5px 0;
+  color: #99dcff;
+}
+.lab p.atlasFoot {
+  margin: 14px 2px;
+  font-size: 0.875rem;
+}
+@media (max-width: 1130px) {
+  .lab header:has(.nav7) {
+    gap: 15px;
+  }
+  .lab .nav7 {
+    gap: 3px;
+  }
+  .lab .nav7 button {
+    padding-inline: 7px;
+  }
+  .atlasGrid {
+    grid-template-columns: minmax(0, 1fr) 342px;
+  }
+  .atlasLegend .atlasHint {
+    margin: 0;
+  }
+}
+@media (max-width: 980px) {
+  .lab .nav7 button svg {
+    display: none;
+  }
+  .atlasGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlasAside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 870px) {
+  .lab header:has(.nav7) {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 12px;
+  }
+  .lab .nav7 {
+    order: 3;
+    flex-basis: 100%;
+    height: 42px;
+    justify-content: center;
+    margin-top: 5px;
+  }
+}
+@media (max-width: 740px) {
+  .atlasAside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bridgeIntro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 15px;
+  }
+  .atlasFiles {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .lab .atlasFiles button {
+    padding: 8px;
+  }
+  .atlasCount {
+    gap: 8px 13px;
+    font-size: 0.85rem;
+  }
+  .atlasCount b {
+    font-size: 0.95rem;
+  }
+  .atlasTools {
+    position: static;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding: 6px;
+  }
+  .lab .atlasTools button {
+    width: 45px;
+  }
+  .lab .atlasCanvas .atlasHead {
+    padding: 10px;
+  }
+  .lab .atlasLayers button {
+    padding: 6px 9px;
+  }
+  .atlasLegend {
+    padding: 11px 13px;
+    gap: 6px 11px;
+    font-size: 0.81rem;
+  }
+  .lab .net13 h2 {
+    font-size: 1rem;
+  }
+  .atlasHistory .atlasHead,
+  .atlasCanvas .atlasHead {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 530px) {
+  .lab .nav7 {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .lab .nav7 button {
+    font-size: clamp(0.69rem, 2.92vw, 0.8rem);
+    letter-spacing: -0.25px;
+    padding-inline: 0;
+  }
+  .lab .atlasCanvas h2 svg {
+    display: none;
+  }
+  .lab .atlasAside section {
+    padding: 14px;
+  }
+  .lab .net13 .atlasLayers button {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 374px) {
+  .lab .nav7 {
+    flex-wrap: wrap;
+    height: auto;
+    justify-content: center;
+    gap: 0 12px;
+  }
+  .lab .nav7 button {
+    height: 33px;
+    font-size: 0.75rem;
+  }
+  .atlasKpis,
+  .atlasKpis > span {
+    font-size: 0.8rem;
+  }
+}

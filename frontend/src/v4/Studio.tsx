@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import {
   emptyPlan,
   extraIntake,
-  links,
   turns,
   summary,
   roadType,
@@ -14,6 +13,7 @@ import {
 } from "./model";
 import {
   active,
+  studyVersion,
   overlaps,
   siteName,
   street,
@@ -33,6 +33,7 @@ import { download } from "./report";
 type Common = { cfg: Settings; plan: Plan; policy: Policy; t: number };
 type Edit = { update: (p: Plan) => void };
 const delta = (n: number) => (n > 0 ? "+" + n : n.toString());
+
 export function StudyFile({
   cfg,
   plan,
@@ -47,10 +48,10 @@ export function StudyFile({
       <button
         onClick={() =>
           download(
-            "Relay-v12-plan.json",
+            "Relay-v13-plan.json",
             "application/json",
             JSON.stringify(
-              { version: 11, cfg, policy, turn: t, plan },
+              { version: studyVersion(plan), cfg, policy, turn: t, plan },
               null,
               2,
             ),
@@ -130,7 +131,7 @@ function Optimizer({ cfg, plan, policy, update }: Omit<Common, "t"> & Edit) {
       ...metrics,
     }));
     download(
-      "Relay-v12-placement.csv",
+      "Relay-v13-placement.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),
@@ -261,6 +262,7 @@ export function PlanPanel({
     run: Run;
     seek: (t: number) => void;
   }) {
+  const segment = run.frames[t].roads.find((r) => r.id === edge)!;
   const [length, duration] = useState(5);
   const base = useMemo(() => summary(simulate(cfg, policy)), [cfg, policy]),
     current = summary(run);
@@ -290,7 +292,7 @@ export function PlanPanel({
             value={edge}
             onChange={(e) => pickRoad(+e.target.value)}
           >
-            {links.map((_, i) => (
+            {run.frames[t].grid.ids.map((i) => (
               <option key={i} value={i}>
                 {street(i)} · {roadType[i]}
               </option>
@@ -299,10 +301,7 @@ export function PlanPanel({
         </label>
         <div className="pair" style={{ marginTop: 10 }}>
           Turn {t}{" "}
-          <b>
-            {run.frames[t].roads[edge].reason ||
-              "Open · " + run.frames[t].roads[edge].limit + " slots"}
-          </b>
+          <b>{segment.reason || "Open · " + segment.limit + " slots"}</b>
         </div>
         <div className="twoFields schedule">
           <select
@@ -391,11 +390,12 @@ export function PlanPanel({
         })}
         <p>
           Base uses the same scenario and routing without added closures,
-          dispatch orders or intake support.
+          network edits, dispatch orders or intake support.
         </p>
         {(plan.closures.length > 0 ||
           plan.team >= 0 ||
-          !!plan.orders?.length) && (
+          !!plan.orders?.length ||
+          !!plan.network?.length) && (
           <button onClick={() => update(emptyPlan)}>Clear plan</button>
         )}
       </section>
@@ -403,6 +403,7 @@ export function PlanPanel({
         key={JSON.stringify([
           cfg,
           policy,
+          plan.network,
           plan.closures,
           plan.from,
           plan.orders,

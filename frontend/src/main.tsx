@@ -404,11 +404,11 @@ function App() {
           href="./"
           onClick={(e) => {
             e.preventDefault();
-            location.hash = "v12";
+            location.hash = "v13";
             location.reload();
           }}
         >
-          Open V12
+          Open V13
         </a>
         <small>{offline ? "OFFLINE MODEL" : "SIMULATION SERVER"}　/　V3</small>
       </header>

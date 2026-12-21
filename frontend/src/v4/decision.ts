@@ -1,8 +1,9 @@
-import { type Frame, lengths, links, sites } from "./model.ts";
+import { type Frame, sites } from "./model.ts";
 
 // Reconstruct the paths at the moment this household requested beds.
 // Do not infer choices from subsequent movements or final shelter loads.
 export function optionsAt(f: Frame, id: number) {
+  const { pairs: links, lengths } = f.grid;
   const start = f.positions[id],
     selected = f.goals[id];
   if (!(selected >= 0) || start < 0) return [];

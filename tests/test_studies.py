@@ -58,7 +58,7 @@ def test_overlapping_intervals(example, kind):
 
 
 @pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="Needs test PostgreSQL")
-@pytest.mark.parametrize("version", [7, 8, 9, 11])
+@pytest.mark.parametrize("version", [7, 8, 9, 11, 13])
 def test_round_trip(monkeypatch, example, version):
     if version >= 8:
         example.update(version=version, policy="Balanced")
@@ -68,8 +68,14 @@ def test_round_trip(monkeypatch, example, version):
             city=3, aircraft=2, population=10000, traffic=144, beds=2800, intake=160
         )
         example["plan"]["orders"][0].update(role="Helicopter", number=2)
-    if version == 11:
+    if version >= 11:
         example["cfg"].update(infrastructure=1, awareness=1, backup=3)
+    if version == 13:
+        example["plan"]["network"] = [
+            {"edge": 0, "capacity": 0},
+            {"edge": 169, "capacity": 24},
+        ]
+        example["plan"]["closures"][0]["edge"] = 169
     url = os.environ["TEST_DATABASE_URL"]
     monkeypatch.setenv("DATABASE_URL", url)
     saved = client.post(api, json=example)
@@ -137,3 +143,34 @@ def test_service_schema(monkeypatch, patch):
     assert client.post(api, json=study).status_code == 422
     study["cfg"].pop("backup")
     assert client.post(api, json=study).status_code == 422
+
+
+def test_network_validation(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    study = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "examples" / "relay-v13.json"
+        ).read_text()
+    )
+    plan = study["plan"]
+    assert client.post(api, json=study).status_code == 503
+    assert client.post(api, json={**study, "version": 11}).status_code == 422
+    plan["closures"] = [{"edge": 169, "from": 0, "until": 7}]
+    assert client.post(api, json=study).status_code == 503
+    plan["closures"][0]["edge"] = 168
+    assert client.post(api, json=study).status_code == 422
+    plan["closures"] = []
+    duplicate = plan["network"] * 2
+    for invalid in [
+        [],
+        duplicate,
+        [{"edge": 172, "capacity": 24}],
+        [{"edge": 163, "capacity": 0}],
+        [{"edge": 0, "capacity": 15}],
+        [{"edge": 0, "capacity": True}],
+        [{"edge": 42, "capacity": 49}],
+        [{"edge": 43, "capacity": 4}],
+        [{"edge": 1, "capacity": 6, "unexpected": 0}],
+    ]:
+        plan["network"] = invalid
+        assert client.post(api, json=study).status_code == 422

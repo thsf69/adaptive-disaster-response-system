@@ -8,13 +8,13 @@ export const passiveDrainage = 0.45;
 export const spans = [38, 41, 45];
 type Hazard = { water: number; fire: number; quake: number };
 type Failure = "Flood" | "Fire" | "Quake" | "";
-export function infrastructure(backup: number) {
+export function infrastructure(backup: number, crossings = spans) {
   const pending = feeders.map(() => ({
     cause: "" as Failure,
     clear: 0,
     since: -1,
   }));
-  const damage = spans.map(() => 0);
+  const damage = crossings.map(() => 0);
   let remaining = reserve;
   let power = feeders.map(() => true);
   return {
@@ -60,13 +60,13 @@ export function infrastructure(backup: number) {
       if (sectors.some((x) => x.generator)) remaining--;
       power = sectors.map((x) => x.powered);
       // Scour accumulates even while the crossing is already inaccessible.
-      const bridges = spans.map((n, i) => {
+      const bridges = crossings.map((n, i) => {
         const water = (hazards[n].water + hazards[n + 12].water) / 2;
         const shake = Math.max(hazards[n].quake, hazards[n + 12].quake);
         damage[i] = Math.min(
           1,
           damage[i] +
-            Math.max(0, water - 0.57) ** 2 * [0.21, 0.27, 0.34][i] +
+            Math.max(0, water - 0.57) ** 2 * ([0.21, 0.27, 0.34][i] ?? 0.27) +
             Math.max(0, shake - 0.65) * 0.19,
         );
         const loss = damage[i];

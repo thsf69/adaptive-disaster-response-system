@@ -2,7 +2,7 @@ import {
   type Run,
   type Frame,
   type Settings,
-  links,
+  corridors as links,
   roadType,
   sites,
   type Plan,
@@ -55,7 +55,7 @@ export function alerts(run: Run, c: Settings, plan: Plan) {
     f.services?.bridges.forEach((b, i) => {
       if (b.capacity !== (prior?.services?.bridges[i].capacity ?? 1))
         push(
-          ["West", "Central", "East"][i] +
+          (["West", "Central", "East"][i] ?? "J" + (b.node + 1)) +
             " bridge · " +
             (b.capacity ? "half capacity" : "damage closure"),
           b.node,
@@ -358,7 +358,7 @@ export function Inspector({
         </p>
       )}
       <div className="routes">
-        {links.map(([a, b], k) => {
+        {f.grid.pairs.map(([a, b], k) => {
           if (node !== a && node !== b) return null;
           const n = node === a ? b : a,
             r = f.roads[k];
@@ -368,7 +368,7 @@ export function Inspector({
                 {roadType[k]} to J{n + 1} ·{" "}
                 {r.reason || r.flow + "/" + r.limit + " crossings"}
               </button>
-              <button onClick={() => planRoad(k)}>Plan</button>
+              <button onClick={() => planRoad(r.id)}>Plan</button>
             </div>
           );
         })}
@@ -625,8 +625,8 @@ export function Fleet({
                   {v.job < 0
                     ? "Standing by"
                     : v.node === v.to
-                      ? "Staffing " + street(v.job) + " · +9 slots"
-                      : "Heading to " + street(v.job)}
+                      ? "Staffing " + street(f.grid.ids[v.job]) + " · +9 slots"
+                      : "Heading to " + street(f.grid.ids[v.job])}
                 </span>
               </div>
               <ChevronRight />

@@ -10,7 +10,13 @@ import {
 
 import { serviceTotals } from "./analysis";
 import { cities } from "./cities.ts";
-import { names, districts, siteName, closureName } from "./planning";
+import {
+  names,
+  describeNetwork,
+  districts,
+  siteName,
+  closureName,
+} from "./planning";
 export function download(name: string, mime: string, text: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
@@ -32,7 +38,10 @@ export function report(
   const data = runs.map(summary);
   const areas = runs.map((run) => districts(run, turns));
   const base =
-    plan.closures.length || plan.team >= 0 || plan.orders?.length
+    plan.network?.length ||
+    plan.closures.length ||
+    plan.team >= 0 ||
+    plan.orders?.length
       ? policies.map((p) => summary(simulate(c, p)))
       : data;
   const diff = data[0].sheltered - data[2].sheltered;
@@ -53,11 +62,11 @@ export function report(
     )
     .join("");
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Relay V12 | ${c.hazard} | Seed ${c.seed}</title>
+  <title>Relay V13 | ${c.hazard} | Seed ${c.seed}</title>
   <style>
   *{box-sizing:border-box}body{max-width:880px;margin:35px auto;padding:0 22px;color:#192c42;font:15px/1.48 system-ui,sans-serif}header{color:#07685d;font-weight:700;font-size:12px;letter-spacing:1.8px;border-bottom:2px solid;padding-bottom:12px}h1{line-height:1.1;margin:22px 0 10px;letter-spacing:-1px}h2{font-size:18px;margin:20px 0 10px}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #c4d3d9;text-align:right;padding:8px 5px}td:first-child,th:first-child{text-align:left}th{background:#eff5f7;font-size:12px}svg{display:block;width:100%;margin:10px auto;max-width:760px}p,footer{color:#485869;font-size:13px}.wrap{overflow:auto}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(139px,1fr));gap:6px;color:#425669;font-size:12px}footer{border-top:1px solid #99aabb;margin-top:16px;padding-top:10px}strong{color:#152b45}section{break-inside:avoid}@media print{body{margin:0;padding:0}h2{margin:12px 0 6px}.meta{grid-template-columns:repeat(4,1fr)}.wrap{overflow:visible}svg{max-width:660px}th,td{font-size:11px}}
   </style>
-  <header>RELAY V12　 /　 ${cities[c.city].name.toUpperCase()}　 /　 SEED ${c.seed}</header>
+  <header>RELAY V13　 /　 ${cities[c.city].name.toUpperCase()}　 /　 SEED ${c.seed}</header>
   <h1>${c.hazard} evacuation study</h1>
   <p>One matched simulation of ${c.population} fictional residents over ${turns} turns. Forecast sheltered ${diff === 0 ? "as many residents as Distance" : Math.abs(diff) + (diff > 0 ? " more" : " fewer") + " residents than Distance"}. This single seed cannot establish a general advantage.</p>
   <section><h2>Final outcomes</h2><div class="wrap"><table>
@@ -85,14 +94,14 @@ export function report(
       : ""
   }
   <section><h2>Plan impact at turn 30</h2>
-  <p>Extra team · ${siteName(plan.team)}${plan.team >= 0 ? " from turn " + plan.from + " with 12 extra nominal intake slots per turn before power reductions" : ""}. Scheduled closures · ${plan.closures.map(closureName).join(", ") || "None"}. Turn ranges include the final listed turn. Dispatch orders · ${plan.orders?.map((o) => o.role + " " + o.number + " → J" + (o.node + 1) + " T" + o.from + "–" + (o.until - 1)).join(", ") || "None"}.</p>
+  <p>Network · ${describeNetwork(plan) || "Original streets"}</p><p>Extra team · ${siteName(plan.team)}${plan.team >= 0 ? " from turn " + plan.from + " with 12 extra nominal intake slots per turn before power reductions" : ""}. Scheduled closures · ${plan.closures.map(closureName).join(", ") || "None"}. Turn ranges include the final listed turn. Dispatch orders · ${plan.orders?.map((o) => o.role + " " + o.number + " → J" + (o.node + 1) + " T" + o.from + "–" + (o.until - 1)).join(", ") || "None"}.</p>
   <div class="wrap"><table><tr><th>Routing</th><th>Base sheltered</th><th>Plan sheltered</th><th>Exposure change</th><th>Queue change</th></tr>
   ${data.map((d, i) => `<tr><td>${policies[i]}</td><td>${base[i].sheltered}</td><td>${d.sheltered}</td><td>${d.exposure - base[i].exposure}</td><td>${d.queueTurns - base[i].queueTurns}</td></tr>`).join("")}</table></div>
-  <p>Changes are plan minus base. The base removes the extra intake team, manual orders and scheduled closures while keeping the original scenario.</p></section>
+  <p>Changes are plan minus base. The base removes the extra intake team, network edits, manual orders and scheduled closures while keeping the original scenario.</p></section>
   <section><h2>Residents still outside by home district</h2>
   <div class="wrap"><table><tr><th>District</th><th>Population</th><th>Forecast</th><th>Reactive</th><th>Distance</th><th>Adaptive</th><th>Balanced</th></tr>
   ${names.map((n, i) => `<tr><td>${n}</td><td>${areas[0][i].total}</td>${areas.map((a) => "<td>" + a[i].outside + "</td>").join("")}</tr>`).join("")}</table></div></section>
   <section><h2>Reproduction settings</h2><div class="meta">${parameters.map((x) => "<div>" + x + "</div>").join("")}</div>
   <footer>Synthetic research simulation. Forecast uses a two-turn trend. Reactive uses current risk and congestion. Distance uses road length. Adaptive factors in demand, traffic and projected hazards. Balanced adds a learned four-turn projection, recent admission queues and a selectable priority. Traffic waits count delayed vehicle-turns. Responders can change subsequent fire intensity. All policies obey closures and shelter limits. The model has no real emergency guidance or casualty predictions.</footer></section></html>`;
-  download("Relay-v12-" + c.hazard + "-" + c.seed + ".html", "text/html", html);
+  download("Relay-v13-" + c.hazard + "-" + c.seed + ".html", "text/html", html);
 }

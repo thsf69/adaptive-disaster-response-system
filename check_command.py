@@ -1,4 +1,4 @@
-"""Exercise the command center on the portable V12 build or a local server."""
+"""Exercise the command center on the portable V13 build or a local server."""
 
 import csv
 import json
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v12.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v13.html").resolve().as_uri()
     )
 
     def click(label):

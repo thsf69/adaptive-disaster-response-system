@@ -1,6 +1,6 @@
 import * as T from "three";
 import { useState, useEffect, useRef } from "react";
-import { sites, links, xOf, zOf, nodes, type Run } from "./model";
+import { sites, xOf, zOf, nodes, type Run } from "./model";
 import { build } from "./district";
 import { atmosphere } from "./atmosphere";
 import {
@@ -36,7 +36,12 @@ type Props = MapState & {
   layer: boolean;
 };
 const origin = new T.Vector3(5.65, 0, 3.56);
-function setup(host: HTMLDivElement, renderer: T.WebGLRenderer, city: number) {
+function setup(
+  host: HTMLDivElement,
+  renderer: T.WebGLRenderer,
+  city: number,
+  grid: Run["frames"][number]["grid"],
+) {
   const scene = new T.Scene();
   scene.background = new T.Color("#aecad7");
   scene.fog = new T.Fog("#b9d6e0", 24, 36);
@@ -58,7 +63,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer, city: number) {
   const ortho = new T.OrthographicCamera(-7, 7, 5, -5, 0.01, 85);
   const drone = new T.PerspectiveCamera(23, 1, 0.014, 110);
   let camera: T.OrthographicCamera | T.PerspectiveCamera = ortho;
-  const district = build(scene, city);
+  const district = build(scene, city, grid);
   const air = atmosphere(scene);
   // Vertex alpha interpolates local flood intensity continuously between gauges.
   const surface = new T.PlaneGeometry(1, 1, 11, 7);
@@ -374,7 +379,7 @@ function setup(host: HTMLDivElement, renderer: T.WebGLRenderer, city: number) {
     ring.visible = focus >= 0 && latest.track < 0;
     if (focus >= 0) ring.position.set(xOf(focus), 0.06, zOf(focus));
     for (const m of [stripe, water, fire, smoke]) m.count = 0;
-    links.forEach(([a, b], k) => {
+    f.grid.pairs.forEach(([a, b], k) => {
       const r = f.roads[k],
         x = (xOf(a) + xOf(b)) / 2,
         z = (zOf(a) + zOf(b)) / 2,
@@ -1116,6 +1121,7 @@ export function Waterfront(props: Props) {
           powerPreference: "high-performance",
         }),
         props.run.city,
+        props.run.frames[0].grid,
       );
     } catch {
       set(true);

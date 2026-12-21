@@ -1,7 +1,6 @@
 // Planning only. Current observations select a short list. Each option is then
 // evaluated against the unchanged plan with the same deterministic simulator.
 import {
-  adjacent,
   nodes,
   simulate,
   sites,
@@ -70,7 +69,7 @@ function hops(f: Frame, from: number) {
     queue = [from];
   costs[from] = 0;
   for (const n of queue)
-    for (const [next, edge] of adjacent[n]) {
+    for (const [next, edge] of f.grid.adjacent[n]) {
       if (f.roads[edge].limit > 0 && !Number.isFinite(costs[next])) {
         costs[next] = costs[n] + 1;
         queue.push(next);
@@ -160,7 +159,9 @@ export function briefing(run: Run, t: number, plan: Plan, cfg: Settings) {
                   : c.slow;
           if (!need) continue;
           // Engines may stage on the nearest reachable street beside a fire.
-          const targets = engine ? [n, ...adjacent[n].map(([m]) => m)] : [n];
+          const targets = engine
+            ? [n, ...f.grid.adjacent[n].map(([m]) => m)]
+            : [n];
           const node = targets.reduce((a, b) => (cost[b] < cost[a] ? b : a));
           const steps = cost[node];
           if (steps >= until - t) continue;

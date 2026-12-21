@@ -1,11 +1,11 @@
 import { cities } from "./cities";
 import { useState, useEffect } from "react";
 import { Archive, Cloud, HardDrive, Save, Trash2 } from "lucide-react";
-import { parseStudy } from "./planning";
+import { parseStudy, studyVersion } from "./planning";
 import { StudyFile } from "./Studio";
 export type Study = ReturnType<typeof parseStudy>;
 type Entry = { id: number; date: string; study: Study };
-export const payload = (s: Study) => ({ version: 11, ...s });
+export const payload = (s: Study) => ({ version: studyVersion(s.plan), ...s });
 const key = "relay:replays:v11";
 const hosted =
   location.protocol === "file:" ||
@@ -17,7 +17,7 @@ function validated(data: Entry[]) {
       JSON.stringify({
         version:
           "infrastructure" in e.study.cfg
-            ? 11
+            ? studyVersion(e.study.plan)
             : "city" in e.study.cfg
               ? 9
               : "crowd" in e.study.cfg

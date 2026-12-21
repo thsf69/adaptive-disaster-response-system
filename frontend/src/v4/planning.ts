@@ -1,6 +1,9 @@
 import {
   defaults,
   links,
+  corridors,
+  stockCapacity,
+  type RoadEdit,
   simulate,
   summary,
   turns,
@@ -26,7 +29,7 @@ export const districtOf = (n: number) =>
 export const siteName = (i: number) =>
   i < 0 ? "No team" : "Site " + "ABCD"[i];
 export const street = (k: number) =>
-  links[k].map((n) => "J" + (n + 1)).join("–");
+  corridors[k].map((n) => "J" + (n + 1)).join("–");
 export const active = (x: Closure, t: number) => x.from <= t && t < x.until;
 export const overlaps = (a: Closure, b: Closure) =>
   a.edge === b.edge && a.from < b.until && b.from < a.until;
@@ -35,7 +38,41 @@ export const closureName = (x: Closure) =>
   " · T" +
   x.from +
   (x.until === x.from + 1 ? "" : "–" + (x.until - 1));
+export const studyVersion = (plan: Plan) => (plan.network?.length ? 13 : 11);
+export const describeNetwork = (plan: Plan) =>
+  (plan.network ?? [])
+    .map(
+      (e) =>
+        street(e.edge) + " " + (e.capacity ? e.capacity + " slots" : "closed"),
+    )
+    .join(" | ");
+export function readNetwork(value: unknown): RoadEdit[] {
+  const fail = () => {
+    throw Error("Invalid road network");
+  };
+  if (!Array.isArray(value) || value.length > corridors.length)
+    throw Error("Invalid network size");
+  const seen = new Set<number>();
+  const edits = value.map((x) => {
+    if (!x || typeof x !== "object" || Object.keys(x).length !== 2) fail();
+    const { edge, capacity } = x;
+    if (
+      !Number.isInteger(edge) ||
+      edge < 0 ||
+      edge >= corridors.length ||
+      seen.has(edge) ||
+      !Number.isInteger(capacity) ||
+      (capacity !== 0 && (capacity < 6 || capacity > 48)) ||
+      stockCapacity(edge) === capacity
+    )
+      fail();
+    seen.add(edge);
+    return { edge, capacity };
+  });
+  return edits.sort((a, b) => a.edge - b.edge);
+}
 export const serializePlan = (plan: Plan) => ({
+  network: describeNetwork(plan),
   team: siteName(plan.team),
   orders: (plan.orders ?? [])
     .map(
@@ -196,21 +233,21 @@ export const options = {
 export const settingsKeys = Object.keys(options) as (keyof Settings)[];
 export function parseStudy(text: string) {
   const fail = (): never => {
-    throw new Error("Choose a valid Relay V6–V9 or V11 plan.");
+    throw new Error("Choose a valid Relay V6–V9 V11 or V13 plan.");
   };
   const ok = (x: number, range: number) =>
     Number.isInteger(x) && x >= 0 && x < range;
   if (text.length > 65536) fail();
   const obj = JSON.parse(text);
   if (
-    ![6, 7, 8, 9, 11].includes(obj?.version) ||
+    ![6, 7, 8, 9, 11, 13].includes(obj?.version) ||
     !obj.cfg ||
     !obj.plan ||
     (obj.version < 11 &&
       (obj.cfg.infrastructure ||
         obj.cfg.awareness ||
         (obj.cfg.backup !== undefined && obj.cfg.backup !== -1))) ||
-    (obj.version === 11 &&
+    (obj.version >= 11 &&
       ((!obj.cfg.city && obj.cfg.infrastructure) ||
         (!obj.cfg.infrastructure && obj.cfg.backup !== -1))) ||
     (obj.version < 9 &&
@@ -249,10 +286,16 @@ export function parseStudy(text: string) {
   )
     fail();
   const plan: Plan = { team, from, closures: [] };
+  if (obj.version === 13) {
+    plan.network = readNetwork(obj.plan.network);
+    if (!plan.network.length) fail();
+  } else if (obj.plan.network !== undefined) fail();
   for (const x of closures) {
     if (
       !x ||
-      !ok(x.edge, links.length) ||
+      !ok(x.edge, corridors.length) ||
+      (x.edge >= links.length &&
+        !plan.network?.some((e) => e.edge === x.edge)) ||
       !ok(x.from, turns) ||
       !ok(x.until, turns + 1) ||
       x.until <= x.from ||

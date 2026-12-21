@@ -115,7 +115,7 @@ function TrialPanel({ cfg, policy, plan, run, apply }: Props) {
   function save() {
     const data = trials.map((r) => ({ ...cfg, ...serializePlan(plan), ...r }));
     download(
-      "Relay-v12-generators.csv",
+      "Relay-v13-generators.csv",
       "text/csv",
       [
         Object.keys(data[0]).join(","),
@@ -406,7 +406,8 @@ export function Lifelines(props: Props) {
                 {network.bridges.map((b, i) => (
                   <div key={b.node}>
                     <span>
-                      {names[i]} <b>{Math.floor(100 * b.loss)}%</b>
+                      {names[i] ?? "J" + (b.node + 1)}{" "}
+                      <b>{Math.floor(100 * b.loss)}%</b>
                     </span>
                     <progress max={1} value={b.loss} />
                     <small>

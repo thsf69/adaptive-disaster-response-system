@@ -1,15 +1,5 @@
 import * as T from "three";
-import {
-  bridges,
-  parks,
-  links,
-  roadType,
-  xOf,
-  zOf,
-  xs,
-  zs,
-  sites,
-} from "./model";
+import { parks, type Frame, roadType, xOf, zOf, xs, zs, sites } from "./model";
 
 // Compact instance batches keep thousands of architectural details in a few draws.
 export class Batch {
@@ -50,7 +40,9 @@ export class Batch {
   }
 }
 import { landmark, wooded, restriction } from "./cities.ts";
-export function build(scene: T.Scene, city: number) {
+export function build(scene: T.Scene, city: number, grid: Frame["grid"]) {
+  const bridges = grid.spans.map((n) => n % 12),
+    links = grid.pairs;
   let seed = 8329 + city * 123;
   const rnd = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
