@@ -659,7 +659,7 @@ export function Cascades({ cfg, policy, plan, run, t, enable, apply }: Props) {
         <button
           onClick={() =>
             download(
-              "Relay-v16-power.csv",
+              "Relay-v17-power.csv",
               "text/csv",
               ledger(preview, draft, cfg, policy),
             )

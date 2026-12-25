@@ -1,0 +1,465 @@
+@media (max-width: 1510px) {
+  .lab header:has(.nav7) {
+    gap: 16px;
+  }
+  .lab .nav7 {
+    gap: 1px;
+  }
+  .lab .nav7 button {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 1340px) {
+  .lab .nav7 button svg {
+    display: none;
+  }
+}
+@media (max-width: 1160px) {
+  .lab header:has(.nav7) {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 12px;
+  }
+  .lab .nav7 {
+    order: 3;
+    flex-basis: 100%;
+    height: 42px;
+    justify-content: center;
+    margin-top: 5px;
+  }
+}
+@media (max-width: 815px) {
+  .lab .nav7 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    height: auto;
+  }
+  .lab .nav7 button {
+    font-size: 12px;
+    height: 34px;
+    padding: 0;
+  }
+}
+@media (max-width: 520px) {
+  .lab .nav7 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.lab .strip17 {
+  display: flex;
+  width: 100%;
+  margin-top: 16px;
+  gap: 9px;
+  color: #c9d9ec;
+  border-color: #264742;
+  background: #102723;
+  justify-content: flex-start;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.strip17 svg,
+.strip17 span {
+  color: var(--bright);
+}
+.strip17 b,
+.team17 h2,
+.team17 p,
+.team17 span,
+.team17 li > div,
+.team17 blockquote {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.strip17 span {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.team17,
+.cols17,
+.side17,
+.team17 form,
+.roles17 {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.cols17 {
+  grid-template-columns: minmax(0, 1.8fr) minmax(360px, 1fr);
+  align-items: start;
+}
+.lab .team17 section {
+  padding: 21px 23px;
+}
+.lab .team17 p,
+.lab .team17 label,
+.row17 > span,
+.tools17 > span,
+.team17 .totals17 div {
+  font: 450 13px/1.55 Inter;
+  color: #aabed1;
+  letter-spacing: 0;
+  margin: 0;
+}
+.row17,
+.tools17,
+.choice17,
+.key17,
+.lab .team17 summary,
+.lab .team17 h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.row17 {
+  justify-content: space-between;
+}
+.lab .team17 h2 {
+  font-size: 17px;
+  font-weight: 630;
+  margin: 0;
+  letter-spacing: -0.32px;
+}
+.lab .team17 h2 svg,
+.lab .team17 summary svg {
+  color: var(--bright);
+  width: 19px;
+  height: 19px;
+}
+.lab .team17 .preview17 {
+  padding: 0;
+  overflow: hidden;
+}
+.preview17 > .row17 {
+  padding: 18px 21px;
+}
+.preview17 .stage :is(.harbor, .basicCity) {
+  height: clamp(352px, 29vw, 520px);
+}
+.preview17 .map17 {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  border-radius: 8px;
+  font: 550 12px/1.3 Inter;
+  background: #0c1825e8;
+  color: #f1f6ff;
+  padding: 8px 10px;
+  pointer-events: none;
+}
+.team17 .totals17 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 18px 0;
+}
+.team17 .totals17 div {
+  border-left: 1px solid var(--line);
+  padding: 0 12%;
+  font-size: 12px;
+}
+.team17 .totals17 div:first-child {
+  border-left: 0;
+}
+.team17 .totals17 strong {
+  display: block;
+  margin-top: 4px;
+  color: white;
+  font-size: 23px;
+  letter-spacing: -0.55px;
+  font-weight: 630;
+}
+.team17 .totals17 div:nth-child(2) strong {
+  color: var(--bright);
+}
+.team17 .totals17 div:nth-child(3) strong {
+  color: #ffc17d;
+}
+.team17 .mode17 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 30px;
+  padding: 5px 10px;
+  color: #77e7ce;
+  background: #143731;
+  font: 560 12px Inter;
+  letter-spacing: 0;
+}
+.mode17:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.choice17 {
+  padding: 4px;
+  gap: 4px;
+  margin: 21px 0 18px;
+  border-radius: 10px;
+  background: #0c121a;
+}
+.lab .choice17 button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--mute);
+}
+.lab .choice17 button[aria-pressed="true"] {
+  background: #223441;
+  color: white;
+}
+.team17 form {
+  gap: 14px;
+}
+.lab .team17 label {
+  display: block;
+  font-weight: 530;
+  color: #c4d2e2;
+}
+.team17 input {
+  display: block;
+  background: #0c141e;
+  padding: 10px 12px;
+  border: 1px solid #324253;
+  color: white;
+  width: 100%;
+  border-radius: 8px;
+  font: 450 14px Inter;
+  margin-top: 5px;
+  height: 41px;
+  min-width: 0;
+}
+.team17 input:focus {
+  outline: 1px solid var(--bright);
+  outline-offset: 2px;
+}
+.lab .team17 button.main17 {
+  background: var(--bright);
+  font-weight: 660;
+  color: #092925;
+  border: none;
+  width: 100%;
+  height: 42px;
+  font-size: 14px;
+}
+.lab .team17 button.main17:hover:not(:disabled) {
+  background: #9ff8e5;
+  color: #092925;
+}
+.lab .team17 .note17 {
+  padding-top: 15px;
+  margin-top: 17px;
+  border-top: 1px solid var(--line);
+}
+.lab .team17 [role="alert"] {
+  color: #ffb794;
+  margin-top: 10px;
+}
+.lab .team17 [role="status"] {
+  color: var(--bright);
+  margin-top: 7px;
+}
+.team17 .roles17 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+}
+.roles17 > div {
+  padding: 3px 24px;
+  border-left: 1px solid var(--line);
+}
+.roles17 > div:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.lab .team17 .roles17 h2 {
+  font-size: 15px;
+  display: inline-flex;
+  margin: 0 0 7px;
+}
+.lab .roles17 svg {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  color: var(--bright);
+  margin-right: 9px;
+  vertical-align: text-bottom;
+}
+.lab .team17 .room17 {
+  padding: 14px 20px;
+}
+.draft17,
+.access17 details[open] {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.draft17 .tools17 button {
+  flex: 1;
+}
+.comparison17,
+.stale17 {
+  padding: 13px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  border-radius: 9px;
+  color: #b9d6f3;
+  background: #192a3a;
+}
+.comparison17 b {
+  display: block;
+  font-weight: 550;
+  color: #f1f6fb;
+}
+.stale17 {
+  background: #37291c;
+  color: #ffbf74;
+}
+.lab .stale17 p {
+  color: #ecd3b5;
+  margin: 5px 0 9px;
+}
+.lab .team17 summary {
+  font-size: 15px;
+  font-weight: 580;
+  cursor: pointer;
+}
+.team17 summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.team17 details[open] summary:after {
+  content: "−";
+}
+.team17 .key17 {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+.key17 label {
+  flex: 1;
+  min-width: 0;
+}
+.lab .team17 .key17 button {
+  height: 41px;
+}
+.lab .team17 .history17 > p {
+  margin: 6px 0 12px;
+}
+.history17 ol {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.history17 li {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 15px 0;
+  align-items: start;
+  color: #c6d5e6;
+  border-top: 1px solid var(--border);
+}
+.history17 li b {
+  color: white;
+}
+.history17 li strong {
+  background: #1d2a36;
+  color: #b8c8dc;
+  border-radius: 6px;
+  text-align: center;
+  padding: 6px;
+}
+.history17 li:first-child strong {
+  color: var(--bright);
+  background: #143731;
+}
+.history17 blockquote {
+  color: #d7e3f4;
+  border-left: 2px solid #45776e;
+  margin: 8px 0 0;
+  padding-left: 12px;
+}
+@media (max-width: 1020px) {
+  .cols17 {
+    grid-template-columns: minmax(0, 1fr) 350px;
+  }
+  .team17 .totals17 {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 0;
+  }
+  .team17 .totals17 div {
+    padding: 0 10%;
+  }
+  .lab .team17 section {
+    padding: 16px;
+  }
+}
+@media (max-width: 840px) {
+  .cols17 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cols17 > .lobby17,
+  .cols17 > .side17 {
+    grid-row: 1;
+  }
+  .team17 .roles17 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roles17 > div {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 14px 0;
+  }
+  .roles17 > div:first-child {
+    padding-top: 0;
+  }
+  .team17 .tools17 {
+    gap: 6px;
+  }
+  .team17 .tools17 button {
+    padding-inline: 9px;
+  }
+  .preview17 .stage :is(.harbor, .basicCity) {
+    height: clamp(242px, 60vw, 430px);
+  }
+}
+@media (max-width: 525px) {
+  .lab .team17 .row17 h2 {
+    font-size: 16px;
+  }
+  .lab .team17 .tools17 > span {
+    width: 100%;
+  }
+  .lab .team17 .tools17 button {
+    font-size: 12px;
+  }
+  .history17 li {
+    grid-template-columns: 43px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .history17 li button {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .team17 .totals17 div {
+    padding: 0 13px;
+  }
+  .lab .strip17 {
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+
+.stale17 button + button {
+  margin-left: 6px;
+}
+.access17 .key17,
+.lab .team17 .access17 details > p {
+  margin: 9px 0;
+}

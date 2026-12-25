@@ -1,5 +1,6 @@
 import { useRef, useMemo, useState, useEffect, type ReactNode } from "react";
 import {
+  UsersRound,
   Gauge,
   Activity,
   Waypoints,
@@ -89,6 +90,8 @@ import { describeCrisis } from "./cascade";
 import "./cascades.css";
 import { ScaleLab } from "./ScaleLab";
 import "./scale.css";
+import { Team, RoomStrip, useRoom } from "./Team";
+import "./team.css";
 import { places, condition, strideFor } from "./motion.ts";
 
 const pages = [
@@ -100,6 +103,7 @@ const pages = [
   "AI lab",
   "Cascades",
   "Scale",
+  "Team",
 ];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
 const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
@@ -235,6 +239,13 @@ export default function Lab() {
     }
   }
   const study = { cfg, policy, plan, turn: t };
+  const desk = useRoom(study, (s) => {
+    load(s);
+    remember(null);
+    change(0);
+    go(8);
+    window.scrollTo(0, 0);
+  });
   const close = () => open("");
   function seek(n: number) {
     play(false);
@@ -441,6 +452,7 @@ export default function Lab() {
     BrainCircuit,
     Zap,
     Gauge,
+    UsersRound,
   ];
   const hazardIcon = {
     Compound: <Zap />,
@@ -491,10 +503,10 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V16</em>
+          Relay <em>V17</em>
         </div>
         <nav className="nav7">
-          {[0, 4, 6, 3, 5, 7, 1, 2].map((i) => {
+          {[0, 4, 6, 3, 8, 5, 7, 1, 2].map((i) => {
             const p = pages[i];
             const Icon = navIcons[i];
             return (
@@ -541,6 +553,16 @@ export default function Lab() {
         </div>
       </header>
       <div className="workspace7">
+        {page !== 8 && (
+          <RoomStrip
+            desk={desk}
+            show={() => {
+              go(8);
+              play(false);
+              toggle(false);
+            }}
+          />
+        )}
         <div className="heading7">
           <div>
             <div className="eyebrow7">
@@ -572,6 +594,7 @@ export default function Lab() {
                   "AI policy lab",
                   "Cascading failures",
                   "Population scale lab",
+                  "Team command room",
                 ][page]
               }
             </h1>
@@ -625,6 +648,18 @@ export default function Lab() {
             </button>
           </div>
         </div>
+        {page === 8 && (
+          <Team
+            desk={desk}
+            study={study}
+            run={run}
+            edit={() => {
+              go(0);
+              change(0);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {page === 7 && (
           <ScaleLab
             key={JSON.stringify([cfg, policy, plan])}
@@ -1418,7 +1453,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 16.0</span>
+          emergency guidance.<span>Relay 17.0</span>
         </footer>
       </div>
       {modal && (

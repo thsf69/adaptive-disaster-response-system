@@ -464,7 +464,7 @@ export function ScaleLab({ cfg, policy, plan, run }: Props) {
             <button
               onClick={() =>
                 download(
-                  "Relay-v16-scale.csv",
+                  "Relay-v17-scale.csv",
                   "text/csv",
                   scaleCsv(result.input, result.run, result.trial),
                 )

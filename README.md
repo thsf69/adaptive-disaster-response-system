@@ -4,6 +4,48 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
+## Relay V17 · Team command room
+
+Start with **Team → Create room**. Pick a display name and room name, then choose **Start session** to share the current studio plan as revision 1. Save your commander key before refreshing or leaving. Room keys only stay in this tab's memory. Open **Room access** to copy the appropriate key for another participant. In another tab, use **Team → Join room**, enter a callsign and paste the key. Joining replaces that tab's current studio plan, so save any local work first.
+
+| Role | Read history and test local drafts | Publish plans | Replace guest keys and close the room |
+| --- | --- | --- | --- |
+| Commander | Yes | Yes | Yes |
+| Planner | Yes | Yes | No |
+| Observer | Yes | No | No |
+
+### Collaborate on a drill
+
+1. As planner, open the studio, try a routing policy or a timed closure, then return to **Team**. The map shows the latest shared plan. The draft panel lists your local changes and sheltered count. Add a revision note and choose **Publish draft**. Your private edits stay local until you publish.
+2. Other visible tabs check for new revisions every three seconds. Switching back to a tab also checks for updates. **Refresh room** requests an immediate check. The shared map follows the room while the studio keeps its local draft. Use **Load latest** to adopt a revision.
+3. To try concurrent editing, change the scenario in one tab while another changes the policy and publishes. **Combine edits** brings independent changes together for review before you publish. Competing edits to the same setting require a choice. Save your draft, load the latest version and reapply the edits you want. Each collection of closures, orders or network edits is treated as a unit. The merged plan must pass the usual studio validation. Combining needs the original revision in history.
+4. Choose **Load copy** on an earlier revision to inspect or restore it in your draft. Publishing it creates a new revision. The room retains the latest 30 revisions including access changes, each with a full plan, timestamp, role and self-reported callsign. **History JSON** saves these records without role keys. **Save draft** exports a plan that the ordinary studio can import.
+5. **Replace guest keys** revokes both guest roles and gives the commander fresh keys. Previously loaded plans and downloaded copies remain on those devices. **Close room** permanently freezes updates while allowing reads with valid keys. Leaving does not close a room.
+
+### Where sessions run
+
+- **Private hosted app** uses a Worker and a D1 database. Users need both site access and a room key. A key cannot grant site access. An owner-only site can be tested in multiple signed-in tabs. Access to the hosted app stays unchanged when creating a room.
+- **Repository server** uses FastAPI with PostgreSQL when `DATABASE_URL` is set. Otherwise room storage defaults to SQLite at `~/.local/share/relay/rooms.db`. Set `RELAY_ROOMS_PATH` to choose a writable SQLite path. Run `python -m uvicorn backend.main:app` after building the frontend or use Docker Compose. Keep this development server on a trusted private network. It does not authenticate individual users or protect the separate study archive. Use authenticated HTTPS hosting before allowing remote access.
+- **Offline HTML** offers browser practice via IndexedDB. Use tabs of the same file in one browser profile with storage enabled. Browser support for file storage varies. These rooms cannot connect to the server or another device, and local storage can be inspected and changed by anyone using that profile.
+
+Shared rooms publish the regular studio's scenario, policy, turn, fleet orders, closures, bridge edits and applied cascade. Participants replay them locally. Scale trials, video, chat, credentials and unsaved experiments are outside the shared plan. Use fictional names and plans. Role keys work for anyone who holds them, and participants using the same role share a key. Display names do not prove identity. A rejoining commander can issue replacement guest keys if the originals are lost. There is no recovery of a lost commander key.
+
+### Implementation and checks
+
+`POST /api/rooms` accepts JSON actions `create`, `sync`, `publish`, `rotate` and `close`. After creation, pass the role key in `X-Relay-Key`. Writes require the last loaded revision in `base`. Conditional database writes reject stale proposals with HTTP 409. The API returns the current role from the stored key digest. A sync request with the current revision returns a null room to skip the unchanged payload.
+
+The hosted build bundles the same controller used by practice mode. Its database migration is in `frontend/rooms/drizzle`. To extend the schema, install the separate development dependencies in `frontend/rooms` with `npm ci`, edit `db/schema.ts`, then run `npm run db:generate` there. From `frontend`, `node rooms/build.mjs ../Relay-v17.html /tmp/relay-worker.mjs` builds the standalone Worker after creating the offline HTML. Its database binding is `DB`. Keep the deployment private and apply the migration before use.
+
+## Proposed roadmap after V17
+
+Three development phases remain if the project continues through V20. These are targets for future work.
+
+| Phase | Proposed milestone |
+| --- | --- |
+| V18 | Add a research assistant that explains comparisons using recorded simulation evidence. |
+| V19 | Automate deployment, database operations, CI/CD and monitoring. |
+| V20 | Complete integration, validation, performance tuning, documentation and research packaging. |
+
 ## Relay V16 · Population scale lab
 
 Choose **Scale → Run simulation** to model 100,000 individual residents. Change **Capacity model** to **10K reference** and run again to see how much the same population depends on street and shelter capacity. The map starts with a clearly labeled preview of the city in Simulation. The replay and CSV always refer to the latest completed scale run, even while another run is pending.
@@ -37,17 +79,6 @@ node --expose-gc frontend/benchmark-scale.mjs 100000 scaled
 On this Linux x86-64 workspace with Node 24.24.0, three fresh processes per version ran the 100,000-resident reference scenario. Median model time fell from 4.07 s in V15 to 1.52 s in V16. Median process peak RSS fell from 487 to 364 MiB. Heap plus array buffers after garbage collection with the replay retained fell from 85 to 43 MiB. The V15 comparison used the same population override directly in the engine. Timing excludes UI rendering and worker transfer. Browser memory, hardware, load and scenario choices affect these measurements.
 
 V16 orders walkers by risk, wait and ID using stable buckets and precomputes shelter rankings for each junction and availability mask. Separate masks for singles and pairs update on each reservation. Six one-byte fields per resident per snapshot use 18.6 MB at 100,000 residents. This is only the trace storage. The worker transfers these buffers to the replay and checks resident totals, bed occupancy, admissions and road limits on every snapshot. If workers are unavailable, the same model yields between turns.
-
-## Proposed roadmap after V16
-
-Four development phases remain if the project continues through V20. These are targets for future work.
-
-| Phase | Proposed milestone |
-| --- | --- |
-| V17 | Add shared command sessions, permissions by role and a change history. |
-| V18 | Add a research assistant that explains comparisons using recorded simulation evidence. |
-| V19 | Automate deployment, database operations, CI/CD and monitoring. |
-| V20 | Complete integration, validation, performance tuning, documentation and research packaging. |
 
 ## Relay V15 · Cascading failures and shared power
 
@@ -407,7 +438,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V16
+### Build and test V17
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -419,7 +450,7 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v16.html
+python standalone.py Relay-v17.html
 ```
 
 The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
@@ -427,6 +458,8 @@ The portable HTML embeds both labs, styles, scripts and fonts. Open it directly 
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python check_team.py test
+python check_team.py
 python check_scale.py
 python check_cascades.py
 python check_learning.py
@@ -437,11 +470,11 @@ python check_planner.py
 python check_dashboard.py
 ```
 
-These check population scaling and cancellation, cascading failures and reserve allocation, forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_scale.py`, `NO_WORKER=1 python check_cascades.py`, `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
+The two team checks run against the in-process FastAPI app and offline practice tabs respectively. They cover all roles, publication, merge, history, revocation and closing. The remaining scripts check population scaling and cancellation, cascading failures and reserve allocation, forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_scale.py`, `NO_WORKER=1 python check_cascades.py`, `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V16 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V17 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -499,6 +532,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v16.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v17.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

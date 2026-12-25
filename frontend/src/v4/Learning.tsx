@@ -892,7 +892,7 @@ export function Learning(props: Props) {
           {...{ table, selected, goal, choose, replay, seed: cfg.seed }}
           exportRows={() =>
             download(
-              "Relay-v16-crew-trials.csv",
+              "Relay-v17-crew-trials.csv",
               "text/csv",
               trialCsv(request, rows),
             )
