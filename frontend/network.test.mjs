@@ -221,7 +221,7 @@ test("A built bridge carries walkers, appears in decisions, and reproduces the m
   );
   const frame = run.frames[4];
   assert.equal(frame.roads.at(-1).flow, 2);
-  const choices = frame.positions.flatMap((n, i) =>
+  const choices = Array.from(frame.positions).flatMap((n, i) =>
     n === 44 || n === 56 ? optionsAt(frame, i) : [],
   );
   assert.ok(

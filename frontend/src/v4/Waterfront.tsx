@@ -340,10 +340,10 @@ function setup(
       renderer.shadowMap.needsUpdate = true;
     heatLayer.count = 0;
     if (latest.heat) {
-      const counts = nodes.map(() => 0);
-      for (const pos of f.positions) if (pos >= 0) counts[pos]++;
-      counts.forEach((n, i) => {
-        if (n < 1) return;
+      const counts = f.counts;
+      counts.forEach((total, i) => {
+        const n = total / Math.max(1, run.people.length / 1200);
+        if (!n) return;
         const r = 0.1 + Math.min(0.38, Math.sqrt(n) * 0.042);
         put(
           heatLayer,
@@ -608,8 +608,8 @@ function setup(
     const close = camera === drone || latest.zoom >= 2;
     const every = strideFor(run.people.length);
     if (layer)
-      f.positions.forEach((n, id) => {
-        if (n < 0 || f.riding[id] >= 0 || id % every) return;
+      for (let id = 0; id < f.positions.length; id += every) {
+        if (f.positions[id] < 0 || f.riding[id] >= 0) continue;
         const person = run.people[id];
         const { x, z, stride, a } = pedestrian(run, t, id, u);
         const scale = close ? 0.55 + (0.065 * (id % 4)) / 3 : 1;
@@ -706,7 +706,7 @@ function setup(
               skin,
             );
         }
-      });
+      }
     // Civilian traffic follows the exact accepted crossing of each turn.
     f.traffic.forEach(({ bike }, i) => {
       const { x, z, a, brake } = drive(run, t, i, u);

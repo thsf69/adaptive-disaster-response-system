@@ -411,9 +411,9 @@ function draw(
     ctx.fillRect(0, 0, 960, 606);
   }
   if (heat) {
-    const counts = nodes.map(() => 0);
-    for (const n of f.positions) if (n >= 0) counts[n]++;
-    counts.forEach((count, i) => {
+    const counts = f.counts;
+    counts.forEach((total, i) => {
+      const count = total / Math.max(1, run.people.length / 1200);
       if (!count) return;
       const [x, y] = p(base(i));
       ctx.fillStyle =
@@ -469,8 +469,12 @@ function draw(
         }
     });
   if (layer)
-    f.positions.forEach((n, i) => {
-      if (n < 0 || f.riding[i] >= 0 || i % strideFor(run.people.length)) return;
+    for (
+      let i = 0, every = strideFor(run.people.length);
+      i < f.positions.length;
+      i += every
+    ) {
+      if (f.positions[i] < 0 || f.riding[i] >= 0) continue;
       const m = pedestrian(run, t, i, progress, true);
       const [x, y] = p([m.x, m.z, 0.055]);
       const paint = run.people[i].slow ? "#d8afff" : "#fff4cf";
@@ -495,7 +499,7 @@ function draw(
         ctx.arc(x, y, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
-    });
+    }
   f.lights.forEach((signal, i) => {
     if (signal < 2) return;
     const [x, y] = p(base(i));

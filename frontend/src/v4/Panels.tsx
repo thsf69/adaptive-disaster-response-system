@@ -360,9 +360,8 @@ export function Inspector({
         <button onClick={() => select(-1)}>Close</button>
       </h2>
       <p>
-        {f.positions.filter((n) => n === node).length} residents · Risk{" "}
-        {Math.round(f.risk[node] * 100)}% · Forecast{" "}
-        {Math.round(f.prediction[node] * 100)}%
+        {f.counts[node]} residents · Risk {Math.round(f.risk[node] * 100)}% ·
+        Forecast {Math.round(f.prediction[node] * 100)}%
       </p>
       <p>
         {f.stranded[node]} cut off ·{" "}

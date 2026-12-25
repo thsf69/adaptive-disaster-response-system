@@ -772,7 +772,7 @@ export function NetworkEditor({
           <button
             onClick={() =>
               download(
-                "Relay-v15-streets.geojson",
+                "Relay-v16-streets.geojson",
                 "application/geo+json",
                 geoJSON(plan, cfg.city),
               )

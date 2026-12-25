@@ -15,7 +15,7 @@ type Snapshot = {
   roads: Street[];
   risk: number[];
   projection: { two: number[] };
-  positions: number[];
+  positions: ArrayLike<number>;
   goals: Int8Array;
   paths: number[][];
   sheltered: number;

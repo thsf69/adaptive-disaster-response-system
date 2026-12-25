@@ -4,6 +4,51 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
+## Relay V16 · Population scale lab
+
+Choose **Scale → Run simulation** to model 100,000 individual residents. Change **Capacity model** to **10K reference** and run again to see how much the same population depends on street and shelter capacity. The map starts with a clearly labeled preview of the city in Simulation. The replay and CSV always refer to the latest completed scale run, even while another run is pending.
+
+- Choose 10,000, 25,000, 50,000 or 100,000 residents. The selected city, hazard, seed, routing policy, fleet, civilian traffic, orders, network edits and any applied cascade carry over. This is a density test on the same 96 junctions and four shelters. Scaling does not add neighborhoods.
+- **City settings** keeps base beds, intake and street limits from Settings and Network. **10K reference** uses 2,800 beds and 160 admissions per turn per shelter with the current street capacities. **Scaled capacity** multiplies those reference resources and nominal street slots by population divided by 10,000. Street slots round to the nearest integer before damage, weather and traffic. Closed streets stay closed. The intake team's bonus, road crews, vehicles and power reserves stay fixed.
+- Click a bar or use the slider to inspect T00–T30. Crowd density uses every outside resident, including passengers. The color and size scale relative to population above 1,200 residents. Walking figures sample fixed IDs to draw at most 1,800 markers. **Trace resident** accepts any ID from 1 to the displayed population. The solid path shows movement so far and the dashed path shows the rest of the recorded journey.
+- A bed reservation is a claim for the current turn. Congested travelers can reserve space without reaching a shelter. This can delay others even when beds remain unoccupied. T30 has no further movement, so its outgoing queues and reservations are blank. Counts of exposure and time in queues accumulate over the 30 transitions.
+- **Replay CSV** includes all 31 snapshots, the actual model inputs and plan, capacity multiplier, runtime and resident trace bytes. The comparison table retains the six most recent summaries and the latest replay in memory. Cancel keeps the preceding result. Leaving Scale or changing the scenario, policy or plan releases these trials. Ordinary studies and batch experiments retain their existing population limits and file formats. The general Export menu still targets the regular city.
+
+### Reproduce the scale experiment
+
+With an empty plan in Port Meridian, choose **Settings → 10,000 residents → Done** first. This selects Balanced routing, seed 42, a compound hazard, linked services, adaptive readiness, four buses, four helicopters and 144 civilian vehicles. Then open **Scale**. The smaller startup fleet gives different results.
+
+| Population | Sheltered at T30, 10K reference | Sheltered at T30, scaled | Turns at risk, 10K reference | Turns at risk, scaled |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 3,622 | 3,622 | 82,735 | 82,735 |
+| 25,000 | 2,044 | 7,733 | 307,380 | 208,852 |
+| 50,000 | 1,655 | 14,306 | 711,573 | 424,530 |
+| 100,000 | 1,461 | 27,811 | 1,477,776 | 847,998 |
+
+Scaling several resources together cannot isolate the effect of a single intervention. These synthetic, single-seed results do not estimate outcomes in a real city.
+
+Run the same benchmark in a fresh Node 24 process from the repository root. The optional garbage collection flag enables the retained memory estimate.
+
+```sh
+node --expose-gc frontend/benchmark-scale.mjs 100000 reference
+node --expose-gc frontend/benchmark-scale.mjs 100000 scaled
+```
+
+On this Linux x86-64 workspace with Node 24.24.0, three fresh processes per version ran the 100,000-resident reference scenario. Median model time fell from 4.07 s in V15 to 1.52 s in V16. Median process peak RSS fell from 487 to 364 MiB. Heap plus array buffers after garbage collection with the replay retained fell from 85 to 43 MiB. The V15 comparison used the same population override directly in the engine. Timing excludes UI rendering and worker transfer. Browser memory, hardware, load and scenario choices affect these measurements.
+
+V16 orders walkers by risk, wait and ID using stable buckets and precomputes shelter rankings for each junction and availability mask. Separate masks for singles and pairs update on each reservation. Six one-byte fields per resident per snapshot use 18.6 MB at 100,000 residents. This is only the trace storage. The worker transfers these buffers to the replay and checks resident totals, bed occupancy, admissions and road limits on every snapshot. If workers are unavailable, the same model yields between turns.
+
+## Proposed roadmap after V16
+
+Four development phases remain if the project continues through V20. These are targets for future work.
+
+| Phase | Proposed milestone |
+| --- | --- |
+| V17 | Add shared command sessions, permissions by role and a change history. |
+| V18 | Add a research assistant that explains comparisons using recorded simulation evidence. |
+| V19 | Automate deployment, database operations, CI/CD and monitoring. |
+| V20 | Complete integration, validation, performance tuning, documentation and research packaging. |
+
 ## Relay V15 · Cascading failures and shared power
 
 Open **Cascades** in Port Meridian. The default preview adds a cloudburst to the existing compound scenario at T04, centered on sector A's feeder. Select **First overload** to inspect the sector that lost power after its neighbor failed. Move the slider or select any timeline cell to review intake, drainage and reserve use. The preview leaves your city unchanged until you select **Apply to city**.
@@ -35,18 +80,6 @@ Exposure and waiting count person-turns. One unpowered sector for one turn count
 - **Apply to city** keeps the selected turn and response plan. Choose **Coordinate response** to test fleet orders and intake teams in that replay. To remove only the added event and shared reserve, use **Edit cascade → Remove event from city**. A V15 plan stores the six inputs under `plan.crisis`. It works with Crew MAPPO, custom bridges, saved runs, the optional PostgreSQL archive and offline imports. Studies without a secondary event keep their earlier formats.
 
 The thresholds, grid ties, battery charges and event intensities are illustrative. This model has no operational or field validation.
-
-## Proposed roadmap after V15
-
-Five development phases remain if the project continues through V20. These are targets for future work.
-
-| Phase | Proposed milestone |
-| --- | --- |
-| V16 | Profile memory and speed, then validate larger populations toward 50,000–100,000 agents. |
-| V17 | Add shared command sessions, permissions by role and a change history. |
-| V18 | Add a research assistant that explains comparisons using recorded simulation evidence. |
-| V19 | Automate deployment, database operations, CI/CD and monitoring. |
-| V20 | Complete integration, validation, performance tuning, documentation and research packaging. |
 
 ## Relay V14 · AI policy lab
 
@@ -374,7 +407,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V15
+### Build and test V16
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -386,7 +419,7 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v15.html
+python standalone.py Relay-v16.html
 ```
 
 The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
@@ -394,6 +427,7 @@ The portable HTML embeds both labs, styles, scripts and fonts. Open it directly 
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python check_scale.py
 python check_cascades.py
 python check_learning.py
 python check_network.py
@@ -403,11 +437,11 @@ python check_planner.py
 python check_dashboard.py
 ```
 
-These check cascading failures and reserve allocation, forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_cascades.py`, `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
+These check population scaling and cancellation, cascading failures and reserve allocation, forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_scale.py`, `NO_WORKER=1 python check_cascades.py`, `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V15 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V16 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -465,6 +499,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v15.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v16.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

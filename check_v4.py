@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.set_default_timeout(60000)
     p.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v15.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v16.html").resolve().as_uri()
     )
     p.wait_for_selector("canvas")
     basic = p.locator(".fallback").count()

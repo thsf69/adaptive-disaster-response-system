@@ -1,5 +1,6 @@
 import { useRef, useMemo, useState, useEffect, type ReactNode } from "react";
 import {
+  Gauge,
   Activity,
   Waypoints,
   Camera,
@@ -86,6 +87,8 @@ import "./learning.css";
 import { Cascades } from "./Cascades";
 import { describeCrisis } from "./cascade";
 import "./cascades.css";
+import { ScaleLab } from "./ScaleLab";
+import "./scale.css";
 import { places, condition, strideFor } from "./motion.ts";
 
 const pages = [
@@ -96,6 +99,7 @@ const pages = [
   "Network",
   "AI lab",
   "Cascades",
+  "Scale",
 ];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
 const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
@@ -436,6 +440,7 @@ export default function Lab() {
     Waypoints,
     BrainCircuit,
     Zap,
+    Gauge,
   ];
   const hazardIcon = {
     Compound: <Zap />,
@@ -486,10 +491,10 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V15</em>
+          Relay <em>V16</em>
         </div>
         <nav className="nav7">
-          {[0, 4, 6, 3, 5, 1, 2].map((i) => {
+          {[0, 4, 6, 3, 5, 7, 1, 2].map((i) => {
             const p = pages[i];
             const Icon = navIcons[i];
             return (
@@ -566,6 +571,7 @@ export default function Lab() {
                   "Street network studio",
                   "AI policy lab",
                   "Cascading failures",
+                  "Population scale lab",
                 ][page]
               }
             </h1>
@@ -619,6 +625,12 @@ export default function Lab() {
             </button>
           </div>
         </div>
+        {page === 7 && (
+          <ScaleLab
+            key={JSON.stringify([cfg, policy, plan])}
+            {...{ cfg, policy, plan, run }}
+          />
+        )}
         {page === 6 && (
           <Cascades
             key={JSON.stringify(plan.crisis)}
@@ -1406,7 +1418,7 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 15.0</span>
+          emergency guidance.<span>Relay 16.0</span>
         </footer>
       </div>
       {modal && (
