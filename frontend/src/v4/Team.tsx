@@ -60,7 +60,7 @@ const info = practice
   : "Anyone with access to this server and a role key can join. Use a callsign and fictional data.";
 function exportStudy(study: Study) {
   download(
-    "Relay-v17-draft.json",
+    "Relay-v19-draft.json",
     "application/json",
     JSON.stringify(encodeStudy(study), null, 2),
   );
@@ -742,7 +742,7 @@ export function Team({
           <button
             onClick={() =>
               download(
-                "Relay-v17-history.json",
+                "Relay-v19-history.json",
                 "application/json",
                 JSON.stringify(room, null, 2),
               )

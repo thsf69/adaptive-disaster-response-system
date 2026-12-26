@@ -1,3 +1,4 @@
+import { observed } from "./status.ts";
 import { RoomError, transact, type StorageAdapter } from "../src/v4/rooms.ts";
 
 type Statement = {
@@ -35,42 +36,47 @@ function storage(db: D1): StorageAdapter {
 
 declare const RELAY_HTML: string;
 
+async function handle(request: Request, env: { DB: D1 }) {
+  const url = new URL(request.url);
+  if (url.pathname === "/" || url.pathname === "/index.html")
+    return new Response(RELAY_HTML, {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-cache",
+      },
+    });
+  if (url.pathname !== "/api/rooms") return new Response(null, { status: 404 });
+  const reply = (obj: unknown, status = 200) =>
+    Response.json(obj, { status, headers: { "cache-control": "no-store" } });
+  if (request.method !== "POST") return reply({ detail: "Use POST." }, 405);
+  if (!request.headers.get("content-type")?.includes("application/json"))
+    return reply({ detail: "JSON required." }, 415);
+  try {
+    const body = await request.text();
+    if (body.length > 65536) return reply({ detail: "Plan too large." }, 413);
+    const input = JSON.parse(body);
+    if (!input || typeof input !== "object")
+      return reply({ detail: "Invalid room request." }, 422);
+    return reply(
+      await transact(
+        storage(env.DB),
+        input,
+        request.headers.get("X-Relay-Key") ?? "",
+      ),
+    );
+  } catch (error) {
+    if (error instanceof RoomError)
+      return reply({ detail: error.message }, error.status);
+    if (error instanceof SyntaxError)
+      return reply({ detail: "Invalid JSON." }, 422);
+    return reply({ detail: "Room storage unavailable." }, 503);
+  }
+}
+
 export default {
-  async fetch(request: Request, env: { DB: D1 }) {
-    const url = new URL(request.url);
-    if (url.pathname === "/" || url.pathname === "/index.html")
-      return new Response(RELAY_HTML, {
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "no-cache",
-        },
-      });
-    if (url.pathname !== "/api/rooms")
-      return new Response(null, { status: 404 });
-    const reply = (obj: unknown, status = 200) =>
-      Response.json(obj, { status, headers: { "cache-control": "no-store" } });
-    if (request.method !== "POST") return reply({ detail: "Use POST." }, 405);
-    if (!request.headers.get("content-type")?.includes("application/json"))
-      return reply({ detail: "JSON required." }, 415);
-    try {
-      const body = await request.text();
-      if (body.length > 65536) return reply({ detail: "Plan too large." }, 413);
-      const input = JSON.parse(body);
-      if (!input || typeof input !== "object")
-        return reply({ detail: "Invalid room request." }, 422);
-      return reply(
-        await transact(
-          storage(env.DB),
-          input,
-          request.headers.get("X-Relay-Key") ?? "",
-        ),
-      );
-    } catch (error) {
-      if (error instanceof RoomError)
-        return reply({ detail: error.message }, error.status);
-      if (error instanceof SyntaxError)
-        return reply({ detail: "Invalid JSON." }, 422);
-      return reply({ detail: "Room storage unavailable." }, 503);
-    }
-  },
+  fetch: observed(handle, async ({ DB }) => {
+    await DB.prepare("SELECT id, revision, payload FROM relay_rooms LIMIT ?")
+      .bind(0)
+      .first();
+  }),
 };

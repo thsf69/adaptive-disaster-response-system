@@ -4,6 +4,56 @@
 
 Relay is a synthetic-city research lab. Compare routing policies as hazards grow and residents compete for limited road and shelter capacity. All locations, time steps, hazards and population counts are fictional. Never use this for emergency guidance.
 
+## Relay V19 · System status and release automation
+
+Open **System status** with the pulse icon next to Reset. The dashboard checks the active studio replay across T00–T30. It recomputes resident counts from individual positions, checks admissions against shelter occupancy and bed limits, and checks recorded street flows against capacity and closures. A failure identifies the first affected turn and check. This tests internal consistency only.
+
+- **Offline HTML** works locally. The status panel checks the replay without contacting a server. Team rooms use browser storage.
+- **Private hosted app** serves the same dashboard with shared rooms on a Worker and D1. Saved runs remain in the browser.
+- **FastAPI** uses SQLite for local team rooms when PostgreSQL is disabled. With PostgreSQL enabled, all three tables must be readable for the readiness check to pass.
+
+While the panel is open, it samples readiness every 15 seconds. Use **Check now** for a manual sample or turn automatic checks off. The last 20 checks include latency and version mismatches. **Status JSON** contains the replay check and aggregate measurements. Closing the panel stops polling and clears the sample history. Server counters reset when an instance restarts. Different Worker instances can answer consecutive requests.
+
+| Path | What it checks |
+| --- | --- |
+| `GET /healthz` | Process liveness and version, independent of the database |
+| `GET /readyz` | Storage readiness, service version and counters. Storage failures return HTTP 503 |
+| `GET /metrics` | Prometheus text with request count, 5xx count, total elapsed request time and instance uptime |
+
+The three probes are excluded from the HTTP counters. Metrics have no URL labels, room keys or question text. Probes do not test writes. A fresh SQLite installation checks for a usable storage directory until the first room creates the file. Keep all endpoints private.
+
+### Deploy and recover
+
+1. Run `bash ops/deploy.sh` from a Git checkout with Python 3.12 and Docker Compose v2. It builds a revision-tagged image, waits for PostgreSQL, starts the web container and checks the dashboard and probes at `http://127.0.0.1:8000`. A failed web rollout attempts to restore the preceding local image when one was running. This leaves the database intact. Use `python ops/smoke.py` to repeat the checks.
+2. Compose initializes the schema automatically. For a separate FastAPI deployment, set `DATABASE_URL` to a dedicated PostgreSQL database and run `python -m backend.storage` before starting the server. This transaction creates missing tables and checks the required columns under an advisory lock. An incompatible schema causes a rollback.
+3. With matching PostgreSQL client tools on PATH, run `python -m ops.database backup relay.dump`. This checks the schema, creates a private custom-format database dump and reads its table of contents before saving. Use a new path for every backup. Store backups outside the project.
+4. For a recovery drill, set `RESTORE_DATABASE_URL` to a **new empty database** and run `python -m ops.database restore relay.dump` on a trusted backup. Restore runs in one transaction and refuses a populated destination. Check the recovered schema and data before switching the service. The PostgreSQL tools do not back up D1, SQLite or browser data.
+
+### Delivery workflow
+
+The Relay release workflow tests a disposable PostgreSQL database, builds the UI and Worker, runs Chromium regression checks, deploys a temporary Compose stack and verifies readiness. Verified main builds retain a release archive for 14 days. Publication to the owner-only app is a separate deployment step. For local packaging after a frontend build, run `bash ops/package.sh` with a fresh `release/` path. The package includes the portable HTML, Worker, D1 migration files and checksums.
+
+## Relay V18 · Ask Relay
+
+Open **Ask Relay** to compare the selected routing policy with a second one. Switch between **Difference** and **Totals**, scrub the evidence chart, or select a source to open the matching replay, junction or resident. Try these questions in the default Port Meridian scenario.
+
+| Question | Evidence |
+| --- | --- |
+| Compare Balanced and Forecast | Final admissions, exposure tradeoff, largest change in the gap and site breakdown |
+| Which policy has the lowest exposure? | Ranking of all five policies, including ties |
+| Where did queues peak? | Road and intake waits, busiest junction and next-turn increase |
+| Trace resident #642 at T04 | Resident status, candidate shelter costs and recorded arrival |
+| How full are shelters? | Occupied beds and intake status by site |
+| Who lost power? | Sector status and cumulative outages when linked services are enabled |
+
+A local English classifier uses weighted words and character trigrams to match examples. It combines the three nearest examples with explicit checks for policy names, turns and resident IDs. It can misunderstand unfamiliar wording. Check the sources. The assistant only analyzes studio replays. It does not access live incidents, give emergency advice or call an external language service. Scale trials stay separate.
+
+**Check 5 seeds** repeats both policies on the selected seed and the next four. Within each pair the city, population, interventions and starting conditions match. The result uses 2,000 deterministic paired bootstrap resamples. With the initial settings, Balanced shelters 1,102 residents and Forecast shelters 1,101 at T30. Over seeds 42–46 the differences are +1, −1, +2, −8 and −2. The mean is −1.6 with a 95% bootstrap interval of −4.8 to +1.0, so this small sample leaves the direction uncertain. **Evidence JSON** includes the question, replay inputs, snapshot totals, citations and any completed matched trials.
+
+## Roadmap after V19
+
+One planned phase remains. **V20** covers final integration, validation, performance tuning, documentation and research packaging.
+
 ## Relay V17 · Team command room
 
 Start with **Team → Create room**. Pick a display name and room name, then choose **Start session** to share the current studio plan as revision 1. Save your commander key before refreshing or leaving. Room keys only stay in this tab's memory. Open **Room access** to copy the appropriate key for another participant. In another tab, use **Team → Join room**, enter a callsign and paste the key. Joining replaces that tab's current studio plan, so save any local work first.
@@ -34,17 +84,7 @@ Shared rooms publish the regular studio's scenario, policy, turn, fleet orders, 
 
 `POST /api/rooms` accepts JSON actions `create`, `sync`, `publish`, `rotate` and `close`. After creation, pass the role key in `X-Relay-Key`. Writes require the last loaded revision in `base`. Conditional database writes reject stale proposals with HTTP 409. The API returns the current role from the stored key digest. A sync request with the current revision returns a null room to skip the unchanged payload.
 
-The hosted build bundles the same controller used by practice mode. Its database migration is in `frontend/rooms/drizzle`. To extend the schema, install the separate development dependencies in `frontend/rooms` with `npm ci`, edit `db/schema.ts`, then run `npm run db:generate` there. From `frontend`, `node rooms/build.mjs ../Relay-v17.html /tmp/relay-worker.mjs` builds the standalone Worker after creating the offline HTML. Its database binding is `DB`. Keep the deployment private and apply the migration before use.
-
-## Proposed roadmap after V17
-
-Three development phases remain if the project continues through V20. These are targets for future work.
-
-| Phase | Proposed milestone |
-| --- | --- |
-| V18 | Add a research assistant that explains comparisons using recorded simulation evidence. |
-| V19 | Automate deployment, database operations, CI/CD and monitoring. |
-| V20 | Complete integration, validation, performance tuning, documentation and research packaging. |
+The hosted build bundles the same controller used by practice mode. Its database migration is in `frontend/rooms/drizzle`. To extend the schema, install the separate development dependencies in `frontend/rooms` with `npm ci`, edit `db/schema.ts`, then run `npm run db:generate` there. From `frontend`, `node rooms/build.mjs ../Relay-v19.html /tmp/relay-worker.mjs` builds the standalone Worker after creating the offline HTML. Its database binding is `DB`. Keep the deployment private and apply the migration before use.
 
 ## Relay V16 · Population scale lab
 
@@ -438,7 +478,7 @@ Training uses 60 batches of eight scenarios with seeds 7000–7479. Each turn re
 
 The trained policy reduced mean exposure but delivered fewer bus passengers and slightly fewer total admissions. Demand is the V7 default. In `frontend`, run `node train-buses.mjs --evaluate` to compare the saved weights or `node train-buses.mjs` to regenerate `src/v4/busWeights.ts`. Rebuild after retraining.
 
-### Build and test V17
+### Build and test V19
 
 Use Node 24 and Python 3.12. The urban model and studio remain in `frontend/src/v4` to preserve the project layout. Python dependencies are in `requirements.txt`.
 
@@ -450,14 +490,17 @@ node --test *.test.mjs
 npm run build
 cd ..
 python -m pytest -q
-python standalone.py Relay-v17.html
+python standalone.py Relay-v19.html
 ```
 
-The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. For optional browser checks, install Python Playwright and Chromium.
+The portable HTML embeds both labs, styles, scripts and fonts. Open it directly or serve the file statically. For the PostgreSQL integration tests, set `TEST_DATABASE_URL` to a disposable database before running pytest. The PostgreSQL tests require a role with CREATEDB and compatible pg_dump and pg_restore clients on PATH. For optional browser checks, install Python Playwright and Chromium.
 
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python check_status.py
+python check_assistant.py
+NO_WORKER=1 python check_assistant.py
 python check_team.py test
 python check_team.py
 python check_scale.py
@@ -470,11 +513,11 @@ python check_planner.py
 python check_dashboard.py
 ```
 
-The two team checks run against the in-process FastAPI app and offline practice tabs respectively. They cover all roles, publication, merge, history, revocation and closing. The remaining scripts check population scaling and cancellation, cascading failures and reserve allocation, forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_scale.py`, `NO_WORKER=1 python check_cascades.py`, `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
+The status and assistant checks exercise service failures, replay checks, offline mode, matched evidence, export and source navigation. The two team checks run against the in-process FastAPI app and offline practice tabs respectively. They cover all roles, publication, merge, history, revocation and closing. The remaining scripts check population scaling and cancellation, cascading failures and reserve allocation, forecasts and matched crew trials, network edits and GeoJSON, command comparisons, urban workflows, planning and V3 parity respectively. Run `NO_WORKER=1 python check_scale.py`, `NO_WORKER=1 python check_cascades.py`, `NO_WORKER=1 python check_learning.py` and `NO_WORKER=1 python check_command.py` to exercise the main-thread fallback. Set `CHROMIUM` for a custom executable or `BASIC_MAP=1` to exercise the fallback. Set `SCENE_DIR` to a directory to save screenshots of the map and landmark views during `check_v4.py`. Each script also accepts a server URL. The static version uses the local V3 replay even over HTTPS.
 
 ### Start locally
 
-With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V17 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
+With Docker Compose, run `docker compose up --build` and visit http://localhost:8000. Use **Saved runs** in V19 or **Archive** in the V3 lab for PostgreSQL storage. Stop with `docker compose down`. The database volume persists. The included credentials are for a local demo only. Keep this unauthenticated service local.
 
 For a Python-only demo use Python 3.12 and the included compiled dashboard.
 
@@ -485,7 +528,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn backend.main:app
 ```
 
-On Windows use `py -3.12 -m venv .venv` and activate with `.venv\Scripts\Activate.ps1`. Open http://127.0.0.1:8000. Export JSON works without a database. To enable archiving set DATABASE_URL to a writable PostgreSQL database before starting the server. Inspect V3 snapshots with `SELECT id, config, result->>'evacuated' FROM runs ORDER BY id DESC;`.
+On Windows use `py -3.12 -m venv .venv` and activate with `.venv\Scripts\Activate.ps1`. Open http://127.0.0.1:8000. Export JSON works without a database. To enable archiving, set DATABASE_URL and run `python -m backend.storage` before starting the server. Inspect V3 snapshots with `SELECT id, config, result->>'evacuated' FROM runs ORDER BY id DESC;`.
 
 ## V3 lab reference
 
@@ -532,6 +575,6 @@ At each turn total = evacuated + assigned + unassigned. Assigned counts people w
 
 POST /api/compare computes both complete runs from turn zero. It accepts the same scenario as /api/simulate. For example, use `{"teams":2,"closures":[{"a":0,"b":1,"start":5,"end":10}]}`. Junction ID is 8 × x + y. Only neighbors are valid. Start is inclusive and end exclusive. The dashboard uses this endpoint over HTTP. The single-policy WebSocket remains available for streaming clients.
 
-For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v17.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
+For the offline HTML, run `python generate_inputs.py` after hazard or population changes, rebuild frontend, then run `python standalone.py Relay-v19.html` at the repository root. Open that file directly. TypeScript computes routes and movement locally using the bundled Python-generated population and risk fields. PostgreSQL archiving requires the server.
 
 Optional browser test after building the standalone file and installing Playwright with Chromium: run `python check_dashboard.py` for offline parity or `python check_dashboard.py http://127.0.0.1:8000` for the running server. Set CHROMIUM to use a local browser binary.

@@ -1,4 +1,4 @@
-"""Browser regression test for the V17 planning and district views."""
+"""Browser regression test for the V19 planning and district views."""
 
 import csv
 import json
@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.set_default_timeout(50000)
     page.goto(
-        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v17.html").resolve().as_uri()
+        sys.argv[1] if len(sys.argv) > 1 else Path("Relay-v19.html").resolve().as_uri()
     )
 
     def click(s):

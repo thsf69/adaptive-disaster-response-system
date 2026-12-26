@@ -408,7 +408,7 @@ function App() {
             location.reload();
           }}
         >
-          Open V17
+          Open V19
         </a>
         <small>{offline ? "OFFLINE MODEL" : "SIMULATION SERVER"}　/　V3</small>
       </header>

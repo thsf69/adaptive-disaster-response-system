@@ -1,0 +1,136 @@
+.status19 {
+  color: #b6c6d5;
+  font: 440 14px/1.5 Inter;
+}
+.lab .status19 p {
+  margin: 5px 0;
+  font: 440 13px/1.55 Inter;
+  color: #b6c6d5;
+}
+.status19 .state19 {
+  background: #132433;
+  padding: 16px;
+  border-radius: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  color: #96ceff;
+}
+.status19 .state19.ok {
+  background: #11312e;
+  color: var(--bright);
+}
+.status19 .state19.warn {
+  background: #392921;
+  color: #ffc085;
+}
+.lab .state19 svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.state19 strong {
+  font-size: 18px;
+}
+.status19 dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.status19 dl > div {
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.status19 dt {
+  font-size: 12px;
+  color: var(--mute);
+}
+.status19 dd {
+  margin: 3px 0 0;
+  font-size: 15px;
+  color: #eff6ff;
+  font-weight: 600;
+}
+.checks19,
+.buttons19,
+.lab .buttons19 label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.checks19 span {
+  font-size: 12px;
+}
+.strip19 {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+.strip19 span {
+  height: 22px;
+  border-radius: 3px;
+  background: #263543;
+}
+.strip19 .passed {
+  background: #4ad3b5;
+}
+.strip19 .failed {
+  background: #ef9966;
+}
+.buttons19 {
+  margin-top: 18px;
+  justify-content: flex-end;
+}
+.lab .buttons19 label {
+  flex: none;
+  justify-content: flex-start;
+  margin-right: auto;
+  width: auto;
+  flex-direction: row;
+  cursor: pointer;
+  font-size: 13px;
+}
+.lab .buttons19 input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--bright);
+}
+@media (max-width: 390px) {
+  .lab header .top7 {
+    gap: 5px;
+  }
+  .lab .top7 a {
+    margin-right: 0;
+  }
+  .status19 dl > div {
+    padding: 8px;
+  }
+}
+@media (min-width: 1271px) and (max-width: 1320px) {
+  .lab .nav7 button {
+    padding-inline: 3px;
+  }
+}
+@media (min-width: 1471px) and (max-width: 1520px) {
+  .lab .nav7 button svg {
+    display: none;
+  }
+}
+
+.audit19 {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin: 0 0 16px;
+}
+.audit19.ok {
+  color: var(--bright);
+}
+.audit19.warn {
+  color: #ffc085;
+}

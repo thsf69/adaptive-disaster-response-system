@@ -1,16 +1,23 @@
-from .rooms import router as room_router
-from .studies import router
 import os
 from pathlib import Path
+
 import psycopg
-from psycopg.types.json import Jsonb
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
+from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
-from .engine import City, Scenario, simulate
 
-app = FastAPI(title="Adaptive Disaster Response System", version="17.0")
+from .engine import City, Scenario, simulate
+from .operations import VERSION, Telemetry
+from .operations import router as operations
+from .rooms import router as room_router
+from .storage import RUNS
+from .studies import router
+
+app = FastAPI(title="Adaptive Disaster Response System", version=VERSION)
+app.add_middleware(Telemetry)
+app.include_router(operations)
 app.include_router(router)
 app.include_router(room_router)
 
@@ -64,9 +71,7 @@ def archive(s: Scenario):
     result = simulate(s)
     try:
         with psycopg.connect(url, connect_timeout=4) as db:
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS runs(id bigserial PRIMARY KEY, config jsonb, result jsonb)"
-            )
+            db.execute(RUNS)
             row = db.execute(
                 "INSERT INTO runs(config,result) VALUES (%s,%s) RETURNING id",
                 (Jsonb(s.model_dump()), Jsonb(result)),

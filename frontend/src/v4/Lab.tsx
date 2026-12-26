@@ -1,5 +1,7 @@
+import { Status } from "./Status";
 import { useRef, useMemo, useState, useEffect, type ReactNode } from "react";
 import {
+  MessagesSquare,
   UsersRound,
   Gauge,
   Activity,
@@ -92,6 +94,8 @@ import { ScaleLab } from "./ScaleLab";
 import "./scale.css";
 import { Team, RoomStrip, useRoom } from "./Team";
 import "./team.css";
+import { Assistant } from "./Assistant";
+import "./assistant.css";
 import { places, condition, strideFor } from "./motion.ts";
 
 const pages = [
@@ -104,6 +108,7 @@ const pages = [
   "Cascades",
   "Scale",
   "Team",
+  "Ask Relay",
 ];
 const views = ["City view", "Road plan", "Districts", "Fleet", "Decisions"];
 const press = [MapIcon, Route, LayoutGrid, BusFront, BrainCircuit];
@@ -453,6 +458,7 @@ export default function Lab() {
     Zap,
     Gauge,
     UsersRound,
+    MessagesSquare,
   ];
   const hazardIcon = {
     Compound: <Zap />,
@@ -503,10 +509,10 @@ export default function Lab() {
           <span>
             <Layers />
           </span>
-          Relay <em>V17</em>
+          Relay <em>V19</em>
         </div>
         <nav className="nav7">
-          {[0, 4, 6, 3, 8, 5, 7, 1, 2].map((i) => {
+          {[0, 4, 6, 3, 8, 5, 7, 9, 1, 2].map((i) => {
             const p = pages[i];
             const Icon = navIcons[i];
             return (
@@ -536,6 +542,16 @@ export default function Lab() {
           >
             V3 lab
           </a>
+          <button
+            aria-label="System status"
+            title="System status"
+            onClick={() => {
+              play(false);
+              open("System status");
+            }}
+          >
+            <Activity />
+          </button>
           <button aria-label="Reset" title="Reset simulation" onClick={reset}>
             <RotateCcw />
           </button>
@@ -595,6 +611,7 @@ export default function Lab() {
                   "Cascading failures",
                   "Population scale lab",
                   "Team command room",
+                  "Research assistant",
                 ][page]
               }
             </h1>
@@ -648,6 +665,21 @@ export default function Lab() {
             </button>
           </div>
         </div>
+        {page === 9 && (
+          <Assistant
+            key={JSON.stringify([cfg, policy, plan])}
+            {...{ cfg, policy, plan, t, replay }}
+            inspect={(c) => {
+              choose(policies.indexOf(c.policy));
+              seek(c.turn);
+              change(c.resident === undefined ? 0 : 4);
+              if (c.resident !== undefined) decisionResident(c.resident);
+              if (c.node !== undefined) select(c.node);
+              go(0);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {page === 8 && (
           <Team
             desk={desk}
@@ -1453,12 +1485,14 @@ export default function Lab() {
         {page === 2 && <ArchiveView study={study} load={load} />}
         <footer>
           Fictional city and hazards · Research simulation only · Never use for
-          emergency guidance.<span>Relay 17.0</span>
+          emergency guidance.<span>Relay 19.0</span>
         </footer>
       </div>
       {modal && (
         <Modal title={modal} close={close}>
-          {modal === "City lifelines" ? (
+          {modal === "System status" ? (
+            <Status run={run} cfg={cfg} />
+          ) : modal === "City lifelines" ? (
             <Lifelines
               {...{ cfg, plan, policy, run, t, seek }}
               apply={(backup) => {

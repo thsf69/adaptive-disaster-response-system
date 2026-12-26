@@ -1,6 +1,8 @@
 services:
   web:
     build: .
+    image: ${RELAY_IMAGE:-relay-web:local}
+    command: ["sh", "-ec", "python -m backend.storage && exec uvicorn backend.main:app --host 0.0.0.0 --port 8000"]
     ports: ["127.0.0.1:8000:8000"]
     environment:
       DATABASE_URL: postgresql://relay:relay_local@db:5432/relay

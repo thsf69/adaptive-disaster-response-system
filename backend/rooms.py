@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from datetime import datetime, timezone
-from hashlib import sha256
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import sqlite3
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Literal
 
+import psycopg
 from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import Field
-import psycopg
 
+from .storage import ROOMS, room_path
 from .studies import Strict, Study
 
 router = APIRouter(prefix="/api/rooms")
@@ -41,12 +41,7 @@ def connection():
         with psycopg.connect(url, connect_timeout=4) as db:
             yield lambda sql, args=(): db.execute(sql.replace("?", "%s"), args)
     else:
-        path = Path(
-            os.environ.get(
-                "RELAY_ROOMS_PATH",
-                Path.home() / ".local" / "share" / "relay" / "rooms.db",
-            )
-        )
+        path = room_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(path, timeout=4)
         try:
@@ -73,9 +68,7 @@ def revision_conflict():
 
 
 def execute(req, authorization, sql):
-    sql(
-        "CREATE TABLE IF NOT EXISTS relay_rooms (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL)"
-    )
+    sql(ROOMS)
     keys = {}
     if req.action == "create":
         if not req.name.strip():
@@ -128,7 +121,7 @@ def execute(req, authorization, sql):
     room["closed"] = req.action == "close"
     entry = {
         "revision": room["revision"],
-        "at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "at": datetime.now(UTC).isoformat(timespec="milliseconds"),
         "role": role,
         "alias": req.alias.strip(),
         "note": req.note.strip(),

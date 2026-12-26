@@ -1,0 +1,436 @@
+.lab header:has(.nav7) {
+  gap: 15px;
+}
+.lab .nav7 {
+  gap: 1px;
+}
+.lab .nav7 button {
+  padding-inline: 6px;
+}
+@media (max-width: 1470px) {
+  .lab .nav7 button svg {
+    display: none;
+  }
+}
+@media (max-width: 1270px) {
+  .lab header:has(.nav7) {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 12px;
+  }
+  .lab .nav7 {
+    order: 3;
+    flex-basis: 100%;
+    height: 42px;
+    justify-content: center;
+    margin-top: 5px;
+  }
+}
+@media (max-width: 950px) {
+  .lab .nav7 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    height: auto;
+  }
+  .lab .nav7 button {
+    font-size: 12px;
+    height: 34px;
+    padding: 0;
+  }
+}
+@media (max-width: 545px) {
+  .lab .nav7 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .lab .nav7 button:nth-last-child(-n + 2) {
+    grid-column: span 2;
+  }
+}
+.ask18,
+.right18,
+.grid18,
+.links18 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  min-width: 0;
+}
+.grid18 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+.lab .ask18 section {
+  padding: 20px 22px;
+}
+.row18,
+.ask18 form,
+.prompts18,
+.lab .ask18 h2,
+.source18,
+.scrub18,
+.lab .ask18 label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.row18 {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lab .ask18 h2 {
+  font-size: 16px;
+  color: #edf6ff;
+  margin: 0;
+  font-weight: 620;
+}
+.lab .ask18 h2 svg,
+.lab .source18 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--bright);
+}
+.row18 > span,
+.lab .ask18 p,
+.lab .ask18 label,
+.ask18 summary {
+  font: 440 13px/1.55 Inter;
+  color: #a9bbce;
+  letter-spacing: 0;
+  margin: 0;
+}
+.lab .ask18 .composer18 {
+  background: linear-gradient(110deg, #14242c, #111a24 60%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.ask18 form {
+  background: #091219;
+  border: 1px solid #354853;
+  border-radius: 10px;
+  padding: 6px 7px 6px 16px;
+}
+.ask18 form:focus-within {
+  border-color: var(--bright);
+}
+.ask18 form input {
+  color: white;
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  background: transparent;
+  border: none;
+  font: 450 15px/1.5 Inter;
+  padding: 4px 0;
+}
+.ask18 form input::placeholder {
+  color: #93a6b9;
+}
+.lab .ask18 form button,
+.lab .ask18 form button:hover:not(:disabled) {
+  background: var(--bright);
+  color: #0e2625;
+  border-color: transparent;
+  font-weight: 660;
+  padding: 8px 17px;
+}
+.prompts18 {
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.lab .ask18 .prompts18 button {
+  border-radius: 18px;
+  font-size: 12px;
+  padding: 6px 10px;
+  color: #b8d7e3;
+  background: #182935;
+  white-space: normal;
+  text-align: left;
+}
+.lab .ask18 .prompts18 button:hover {
+  color: var(--bright);
+  border-color: var(--bright);
+}
+.lab .ask18 select,
+.lab .ask18 .row18 button,
+.lab .scrub18 button {
+  font-size: 12px;
+  padding: 6px 9px;
+  max-width: 100%;
+  height: 33px;
+}
+.lab .ask18 .row18 > label {
+  width: auto;
+  flex-direction: row;
+  white-space: nowrap;
+}
+.lab .ask18 .row18 select {
+  width: auto;
+  min-width: 114px;
+}
+.modes18 {
+  margin-top: 12px;
+}
+.modes18 b {
+  color: #edf6ff;
+}
+.modes18 div {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #091219;
+}
+.lab .ask18 .modes18 button {
+  border: none;
+  background: transparent;
+  height: 27px;
+  color: #a9bbce;
+}
+.lab .ask18 .modes18 button[aria-pressed="true"] {
+  background: #193c39;
+  color: var(--bright);
+}
+.lab .ask18 .row18 select[aria-label="Recent questions"] {
+  width: 170px;
+}
+.lab .ask18 summary {
+  cursor: pointer;
+  color: #94daca;
+}
+.composer18 details[open] {
+  flex-basis: 100%;
+}
+.lab .ask18 details p {
+  margin-top: 5px;
+}
+.lab .ask18 .asked18 {
+  color: #a6bcce;
+  font-size: 14px;
+  margin: 15px 0 8px;
+  overflow-wrap: anywhere;
+}
+.lab .ask18 h3 {
+  font: 650 clamp(20px, 1.6vw, 26px)/1.28 Inter;
+  letter-spacing: -0.7px;
+  color: #edf7ff;
+  margin: 7px 0 10px;
+}
+.lab .ask18 .answer18 [aria-live] p {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #c4d4e2;
+}
+.source18 {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin: 18px 0 12px;
+  font-size: 14px;
+  font-weight: 580;
+}
+.source18 span {
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 450;
+}
+.links18 {
+  gap: 8px;
+}
+.lab .links18 button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 12px;
+  background: #172430;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #b6c9da;
+  font-weight: 435;
+}
+.lab .links18 button > span:first-child {
+  color: var(--bright);
+  background: #163937;
+  border: 1px solid #2a534c;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-weight: 640;
+}
+.links18 button b {
+  display: block;
+  color: #edf4fa;
+  font-weight: 600;
+  font-size: 14px;
+}
+.lab .links18 button svg {
+  color: #98b4c7;
+}
+.lab .ask18 .limit18 {
+  font-size: 12px;
+  margin: 15px 0 0;
+  color: #94a9bb;
+}
+.lab .chart18 > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 15px 0 0;
+  cursor: crosshair;
+}
+.chart18 text {
+  fill: #97adbf;
+  font: 12px Inter;
+}
+.scrub18 {
+  margin: 6px 0 9px;
+}
+.scrub18 input {
+  accent-color: var(--bright);
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.scrub18 span {
+  font-weight: 610;
+  color: var(--bright);
+}
+.lab .ask18 .table18 button,
+.table18 > div {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr 1.15fr 16px;
+  text-align: right;
+  white-space: normal;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 9px 4px;
+  gap: 5px;
+  font-size: 13px;
+}
+.lab .ask18 .table18 button:hover {
+  background: #20313c;
+}
+.lab .ask18 .table18 button:focus-visible {
+  outline: 1px solid var(--bright);
+}
+.table18 > div {
+  color: var(--mute);
+  font-size: 12px;
+  border: 0;
+}
+.table18 *:first-child {
+  text-align: left;
+}
+.lab .table18 svg {
+  margin: auto;
+}
+.lab .ask18 .read18 {
+  margin-top: 10px;
+  color: #d1e2eb;
+}
+.lab .ask18 .chart18 p,
+.lab .ask18 .repeat18 p {
+  margin-top: 8px;
+}
+.lab .repeat18 > b {
+  display: block;
+  margin-top: 13px;
+  color: var(--bright);
+}
+.lab .repeat18 .row18 button {
+  color: var(--bright);
+  border-color: #376359;
+  background: #183933;
+}
+.seeds18 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 13px;
+}
+.seeds18 span {
+  border-radius: 7px;
+  padding: 8px 3px;
+  text-align: center;
+  color: var(--mute);
+  background: var(--soft);
+  font-size: 12px;
+}
+.seeds18 strong {
+  display: block;
+  font-size: 16px;
+  margin-top: 4px;
+  color: #edf6ff;
+}
+.seeds18 .plus18 {
+  color: var(--bright);
+}
+.seeds18 .minus18 {
+  color: #ffb470;
+}
+.lab .ask18 progress {
+  accent-color: var(--bright);
+  max-width: 48%;
+}
+.lab .ask18 .error18 p {
+  margin: 10px 0 15px;
+}
+@media (max-width: 1030px) {
+  .grid18 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab .ask18 .chart18 > svg {
+    max-height: none;
+  }
+}
+@media (max-width: 560px) {
+  .lab .ask18 section {
+    padding: 15px;
+  }
+  .lab .ask18 .row18 {
+    gap: 8px;
+  }
+  .lab .ask18 form {
+    padding-left: 9px;
+  }
+  .lab .ask18 form input {
+    font-size: 14px;
+  }
+  .lab .ask18 form button {
+    padding: 8px;
+  }
+  .lab .ask18 label {
+    flex-wrap: wrap;
+  }
+  .lab .links18 button {
+    padding: 9px 8px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .lab .ask18 .table18 button,
+  .lab .ask18 .table18 > div {
+    font-size: 11px;
+    grid-template-columns: 1.25fr 1fr 1fr 1fr 12px;
+    gap: 3px;
+    padding: 8px 1px;
+    align-items: center;
+  }
+  .seeds18 span {
+    font-size: 10px;
+  }
+  .chart18 text {
+    font-size: 14px;
+  }
+  .lab .ask18 .prompts18 button {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+}

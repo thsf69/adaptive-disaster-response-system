@@ -1,0 +1,81 @@
+name: Relay release checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: relay
+          POSTGRES_PASSWORD: ephemeral_test_only
+          POSTGRES_DB: relay
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U relay"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Test PostgreSQL migrations, recovery and simulations
+        env:
+          TEST_DATABASE_URL: postgresql://relay:ephemeral_test_only@127.0.0.1:5432/relay
+        run: python -m pytest -q
+      - name: Test agents and rebuild the dashboard
+        working-directory: frontend
+        run: |
+          npm ci
+          node --test --test-concurrency=2 *.test.mjs
+          npm run build
+      - name: Assemble portable dashboard and Worker
+        run: bash ops/package.sh
+      - name: Browser regression checks
+        env:
+          BASIC_MAP: "1"
+        run: |
+          for suite in status assistant team command network cascades learning planner v4 dashboard scale; do
+            python "check_${suite}.py" "$PWD/release/Relay-v19.html"
+          done
+          python check_team.py test
+          NO_WORKER=1 python check_assistant.py "$PWD/release/Relay-v19.html"
+      - name: Deploy to a disposable Compose stack and verify readiness
+        run: bash ops/deploy.sh
+      - name: Tear down the disposable stack
+        if: always()
+        run: docker compose down --volumes
+      - name: Retain verified release on main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: relay-${{ github.sha }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 14

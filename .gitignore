@@ -4,3 +4,7 @@ __pycache__/
 node_modules/
 .env
 .ruff_cache/
+*.dump
+*.dump.partial
+release/
+Relay-v*.html

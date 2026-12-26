@@ -2,10 +2,13 @@
 
 import os
 from typing import Literal
+
 import psycopg
-from psycopg.types.json import Jsonb
 from fastapi import APIRouter, HTTPException
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .storage import STUDIES
 
 router = APIRouter(prefix="/api/studies")
 
@@ -205,9 +208,7 @@ def execute(study=None):
         raise HTTPException(503, "PostgreSQL disabled")
     try:
         with psycopg.connect(url, connect_timeout=4) as db:
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS relay_studies(id bigserial PRIMARY KEY, saved_at timestamptz DEFAULT now(), study jsonb NOT NULL)"
-            )
+            db.execute(STUDIES)
             if study:
                 data = Jsonb(study.model_dump(by_alias=True, exclude_unset=True))
                 return {
