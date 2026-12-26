@@ -61,11 +61,13 @@ jobs:
         env:
           BASIC_MAP: "1"
         run: |
-          for suite in status assistant team command network cascades learning planner v4 dashboard scale; do
-            python "check_${suite}.py" "$PWD/release/Relay-v19.html"
+          python check_status.py release/Relay-v19.html
+          url="$(python -c 'from pathlib import Path; print(Path("release/Relay-v19.html").resolve().as_uri())')"
+          for suite in assistant team command network cascades learning planner v4 dashboard scale; do
+            python "check_${suite}.py" "$url"
           done
           python check_team.py test
-          NO_WORKER=1 python check_assistant.py "$PWD/release/Relay-v19.html"
+          NO_WORKER=1 python check_assistant.py "$url"
       - name: Deploy to a disposable Compose stack and verify readiness
         run: bash ops/deploy.sh
       - name: Tear down the disposable stack
